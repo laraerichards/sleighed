@@ -31,7 +31,7 @@ const blank = (): Recipient => ({
 /** addMode: walk through the wizard for one new person only (from the "+ Add person" button). */
 export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; addMode?: boolean; edit?: Recipient }) {
   const single = addMode || !!edit
-  const { recipients, session, isOwner, mode, refreshAccess } = useSleighed()
+  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved } = useSleighed()
   const [step, setStep] = useState(0)
   const [people, setPeople] = useState<Recipient[]>(() => (edit ? [edit] : !addMode && recipients.length ? recipients : [blank()]))
   const [busy, setBusy] = useState(false)
@@ -68,12 +68,10 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
     setBusy(true)
     setErr(null)
     try {
-      await post("/api/recipients", {
-        listId: session.listId,
-        userId: session.userId,
-        recipients: valid.map((p) => ({ ...p, id: p.id || uniqueId(p.name), budget: Number(p.budget) || 0 })),
-      })
-      await refreshAccess()
+      const saved = valid.map((p) => ({ ...p, id: p.id || uniqueId(p.name), budget: Number(p.budget) || 0 }))
+      await post("/api/recipients", { listId: session.listId, userId: session.userId, recipients: saved })
+      notePeopleSaved(saved)
+      void refreshAccess()
       onDone()
     } catch (e) {
       setErr((e as Error).message)

@@ -62,6 +62,8 @@ interface Ctx {
   chatClient: StreamChat | null
   /** Re-check which secret feeds/chats this viewer may see (after edits). */
   refreshAccess: () => Promise<void>
+  /** Show people you just saved right away, while Stream catches up. */
+  notePeopleSaved: (people: Recipient[]) => void
   openAddPerson: () => void
   openEditPerson: (r: Recipient) => void
   openManage: () => void
@@ -414,14 +416,22 @@ function AppBody({
   }, [])
   const secretAll = useMemo(() => Object.values(secretActs).flat(), [secretActs])
 
-  const recipients = useMemo(
-    () =>
-      [...ofType(recipientActivities, "recipient"), ...ofType(secretAll, "recipient")]
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-        .map((a) => normalizeRecipient(a.custom))
-        .filter((r) => r?.id),
-    [recipientActivities, secretAll]
-  )
+  // People saved a moment ago, shown until the feeds catch up (Stream reads can lag a few seconds).
+  const [justSaved, setJustSaved] = useState<Recipient[]>([])
+  const notePeopleSaved = useCallback((people: Recipient[]) => {
+    setJustSaved(people)
+    setTimeout(() => setJustSaved((cur) => (cur === people ? [] : cur)), 20_000)
+  }, [])
+  const recipients = useMemo(() => {
+    const fromFeeds = [...ofType(recipientActivities, "recipient"), ...ofType(secretAll, "recipient")]
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      .map((a) => normalizeRecipient(a.custom))
+      .filter((r) => r?.id)
+    if (!justSaved.length) return fromFeeds
+    const saved = new Map(justSaved.map((r) => [r.id, r]))
+    const merged = fromFeeds.map((r) => saved.get(r.id) ?? r)
+    return [...merged, ...justSaved.filter((r) => !fromFeeds.some((f) => f.id === r.id))]
+  }, [recipientActivities, secretAll, justSaved])
   const deals = useMemo(() => [...listDeals, ...ofType(secretAll, "deal")].sort(newestFirst), [listDeals, secretAll])
   const purchases = useMemo(() => [...listPurchases, ...ofType(secretAll, "purchase")].sort(newestFirst), [listPurchases, secretAll])
   const checks = useMemo(() => [...listChecks, ...ofType(secretAll, "check")].sort(newestFirst), [listChecks, secretAll])
@@ -473,6 +483,21 @@ function AppBody({
 
   const [chatFor, setChatFor] = useState<ActivityResponse | null>(null)
 
+  // After an edit (people added, changed, made secret), re-read the people feeds instead of waiting
+  // for a refresh. Stream reads can lag a moment behind writes, so read again shortly after too.
+  const refreshAfterEdit = useCallback(async () => {
+    const reread = async () => {
+      await refreshAccess().catch(() => {})
+      const ids = [...new Set([...access.secretFeedIds, ...Object.keys(secretActs)])]
+      await Promise.all([
+        feeds.recipients.getOrCreate({ watch: true, limit: 100 }),
+        ...ids.map((id) => feedsClient.feed("secret", id).getOrCreate({ watch: true, limit: 100 })),
+      ]).catch(() => {})
+    }
+    await reread()
+    for (const ms of [1500, 4000, 9000, 16000]) setTimeout(() => void reread(), ms)
+  }, [refreshAccess, access.secretFeedIds, secretActs, feeds.recipients, feedsClient])
+
   const ctx: Ctx = {
     session,
     feeds,
@@ -486,7 +511,8 @@ function AppBody({
     setViewMode,
     openChat: setChatFor,
     chatClient,
-    refreshAccess,
+    refreshAccess: refreshAfterEdit,
+    notePeopleSaved,
     openAddPerson: () => setAddOpen(true),
     openEditPerson: setEditPerson,
     openManage: () => setManageOpen(true),

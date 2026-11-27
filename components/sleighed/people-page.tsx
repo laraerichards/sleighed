@@ -18,7 +18,7 @@ const MODES: { id: TrackMode; title: string; blurb: string; emoji: string }[] = 
 
 /** People + settings in one place: how to count, each person's budget/gifts/secrets, and edit/add. */
 export function PeoplePage() {
-  const { session, recipients, mode, isOwner, refreshAccess, openAddPerson, openEditPerson, setViewMode } = useSleighed()
+  const { session, recipients, mode, isOwner, refreshAccess, notePeopleSaved, openAddPerson, openEditPerson, setViewMode } = useSleighed()
   const [draftMode, setDraftMode] = useState<TrackMode>(mode)
   const [values, setValues] = useState<Record<string, { budget: string; gifts: string }>>({})
   const [hidden, setHidden] = useState<Record<string, string[]>>({})
@@ -74,8 +74,16 @@ export function PeoplePage() {
             hidden_from: hidden[r.id] ?? [],
           })),
         })
-        await refreshAccess()
       }
+      notePeopleSaved(
+        recipients.map((r) => ({
+          ...r,
+          budget: Number(values[r.id]?.budget) || 0,
+          gift_target: Number(values[r.id]?.gifts) || 0,
+          hidden_from: hidden[r.id] ?? [],
+        }))
+      )
+      void refreshAccess()
       setSecretOpen(null)
       setMsg({ ok: true, text: "Saved! 🎄" })
     } catch (e) {
