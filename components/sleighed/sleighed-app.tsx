@@ -483,20 +483,22 @@ function AppBody({
 
   const [chatFor, setChatFor] = useState<ActivityResponse | null>(null)
 
-  // After an edit (people added, changed, made secret), re-read the people feeds instead of waiting
-  // for a refresh. Stream reads can lag a moment behind writes, so read again shortly after too.
+  // After an edit or an agent run, re-read the list's feeds instead of waiting for a page refresh.
+  // Stream reads can lag a moment behind writes, so read again a few times shortly after.
   const refreshAfterEdit = useCallback(async () => {
     const reread = async () => {
       await refreshAccess().catch(() => {})
       const ids = [...new Set([...access.secretFeedIds, ...Object.keys(secretActs)])]
       await Promise.all([
         feeds.recipients.getOrCreate({ watch: true, limit: 100 }),
+        feeds.deals.getOrCreate({ watch: true, limit: 100 }),
+        feeds.checks.getOrCreate({ watch: true, limit: 100 }),
         ...ids.map((id) => feedsClient.feed("secret", id).getOrCreate({ watch: true, limit: 100 })),
       ]).catch(() => {})
     }
     await reread()
     for (const ms of [1500, 4000, 9000, 16000]) setTimeout(() => void reread(), ms)
-  }, [refreshAccess, access.secretFeedIds, secretActs, feeds.recipients, feedsClient])
+  }, [refreshAccess, access.secretFeedIds, secretActs, feeds.recipients, feeds.deals, feeds.checks, feedsClient])
 
   const ctx: Ctx = {
     session,

@@ -43,7 +43,7 @@ const PRICE_RANGES = [
 ] as const
 
 export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
-  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks } = useSleighed()
+  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks, refreshAccess } = useSleighed()
   const onFreeTier = !!agent && agent.provider === "claude" && !agent.house
   const is_loading = false
   const [person, setPerson] = useState<string>("all")
@@ -133,6 +133,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         try {
           const d = await relayToLocalAgent(session.listId, "check", r.id)
           added += (d as { added?: number }).added ?? 0
+          void refreshAccess() // show this person's new deals now, not after a page refresh
         } catch (e) {
           setRunMsg((e as Error).message)
           break
@@ -151,6 +152,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         break
       }
       added += d.added ?? 0
+      void refreshAccess() // show this person's new deals now, not after a page refresh
     }
     setRunning(null)
     refreshAgent().catch(() => {})

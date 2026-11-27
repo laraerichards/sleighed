@@ -44,7 +44,7 @@ For the in-app **Run deal check** agent, add an Anthropic key to `.env.local`:
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-The agent (`lib/agent.ts`) runs per person: Claude Opus 5.5 with live web search researches deals (community deal sites first, then price history), then a structured-output pass turns the report into deal cards. Known URLs are re-priced instead of duplicated, and every run is logged to the checks feed.
+The agent (`lib/agent.ts`) runs per person: Claude Sonnet 5.5 with live web search (capped searches, page reads and page length to keep costs down) researches deals, community deal sites first, then price history; then Claude Haiku 5.5 turns the report into deal cards with structured output. Known URLs are re-priced instead of duplicated, and every run is logged to the checks feed.
 
 ## Sample and personal data
 

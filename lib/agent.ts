@@ -5,11 +5,22 @@ import { addCheck, addDeal, listAll, stream } from "./stream-server"
 import { AGENT_API_VERSION, callAgent } from "./agent-webhook"
 import type { Deal, Recipient } from "./types"
 
-const MODEL = "claude-opus-5-5"
-// Free tier (app owner's key): a cheaper model and fewer searches, priced so a $20/month cap covers
-// roughly ten families checking three people a week. Prices per million tokens / per search.
+// Research runs on Sonnet for everyone (about half Opus's price per token). Most of a check's cost is
+// web pages read into context, so searches, page reads and page length are capped too.
+// Free tier (app owner's key) gets fewer searches still, so a $20/month cap covers roughly ten
+// families checking three people a week. Prices per million tokens / per search.
+const MODEL = "claude-sonnet-5-5"
 const FREE_MODEL = "claude-sonnet-5-5"
+// Turning the research report into deal cards is simple extraction, so a small model does it.
+const EXTRACT_MODEL = "claude-haiku-5-5"
+const LIMITS = {
+  house: { searches: 5, fetches: 4, effort: "medium" },
+  free: { searches: 4, fetches: 2, effort: "low" },
+} as const
+// Cap each fetched page's text (product pages carry lots of boilerplate).
+const MAX_PAGE_TOKENS = 6000
 const PRICE: Record<string, { in: number; out: number }> = {
+  "claude-haiku-5-5": { in: 0.1, out: 0.5 },
   "claude-sonnet-5-5": { in: 2, out: 10 },
   "claude-opus-5-5": { in: 4, out: 20 },
 }
@@ -238,6 +249,7 @@ export class AgentReplyError extends Error {}
 async function researchWithClaude(input: ResearchInput, persona: AgentPersona, budget = false): Promise<ResearchResult> {
   const anthropic = new Anthropic() // the app owner's key (ANTHROPIC_API_KEY)
   const model = budget ? FREE_MODEL : MODEL
+  const limits = budget ? LIMITS.free : LIMITS.house
   let cost = 0 // tracked whenever the app's key is used (free tier and house families)
   const existingLines = input.existing.map((d) => `- ${d.title} @ ${d.retailer} $${d.price ?? "?"} ${d.url}`).join("\n")
   const messages: Anthropic.Beta.BetaMessageParam[] = [
@@ -257,11 +269,11 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
         max_tokens: 32000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        output_config: { effort: budget ? "low" : "medium" },
+        output_config: { effort: limits.effort },
         system: SYSTEM,
         tools: [
-          { type: "web_search_20260209", name: "web_search", max_uses: budget ? 5 : 10 },
-          { type: "web_fetch_20260209", name: "web_fetch", max_uses: budget ? 3 : 8 },
+          { type: "web_search_20260209", name: "web_search", max_uses: limits.searches },
+          { type: "web_fetch_20260209", name: "web_fetch", max_uses: limits.fetches, max_content_tokens: MAX_PAGE_TOKENS },
         ],
         messages,
       })
@@ -276,11 +288,10 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
     .map((b) => b.text)
     .join("\n")
 
+  // Haiku has no server-side fallback, so this call goes without one.
   const extract = await anthropic.beta.messages.create({
-    model,
+    model: EXTRACT_MODEL,
     max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
     output_config: { effort: "low", format: { type: "json_schema", schema: DEALS_JSON_SCHEMA } },
     messages: [
       {
@@ -289,7 +300,8 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
       },
     ],
   })
-  cost += usageCost(model, extract.usage)
+  cost += usageCost(EXTRACT_MODEL, extract.usage)
+  if (extract.stop_reason === "refusal") throw new Error(`Couldn't turn ${input.recipient.name}'s research into deals. Try again.`)
   const text = extract.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")?.text ?? "{}"
   const parsed = DealsSchema.safeParse(JSON.parse(text))
   if (!parsed.success) throw new Error(`Could not parse deals for ${input.recipient.name}`)
