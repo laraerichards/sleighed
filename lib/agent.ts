@@ -1,5 +1,6 @@
 import "server-only"
 import Anthropic from "@anthropic-ai/sdk"
+import type { ActivityResponse } from "@stream-io/node-sdk"
 import { z } from "zod"
 import { addCheck, addDeal, listAll, stream } from "./stream-server"
 import { AGENT_API_VERSION, callAgent } from "./agent-webhook"
@@ -371,6 +372,7 @@ async function publish(
   const today = new Date().toISOString().slice(0, 10)
   let added = 0
   const changes: string[] = []
+  const newDeals: ActivityResponse[] = [] // sent back to the browser so they show up right away
   for (const found of result.deals) {
     // No working link? Point at a shopping search for it instead of leaving a dead button.
     const d = isWebLink(found.url) ? found : { ...found, url: giftSearchUrl(found.title) }
@@ -397,7 +399,8 @@ async function publish(
       }
       continue
     }
-    await addDeal(listId, { ...d, recipient_id: r.id, recipient_name: r.name, checked_at: today, status: "open" })
+    const created = await addDeal(listId, { ...d, recipient_id: r.id, recipient_name: r.name, checked_at: today, status: "open" })
+    newDeals.push(created.activity)
     added++
   }
 
@@ -417,5 +420,5 @@ async function publish(
       agent_kind: persona.provider.kind,
     }
   )
-  return { added, changes }
+  return { added, changes, newDeals }
 }

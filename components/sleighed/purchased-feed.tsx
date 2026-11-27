@@ -6,7 +6,7 @@ import { money } from "./brand"
 import { useSleighed } from "./sleighed-app"
 
 export function PurchasedFeed() {
-  const { purchases: activities } = useSleighed()
+  const { purchases: activities, members } = useSleighed()
   const total = activities.reduce((s, a) => s + ((a.custom as unknown as Deal).price_paid ?? 0), 0)
 
   if (activities.length === 0) {
@@ -35,7 +35,7 @@ export function PurchasedFeed() {
                     {d.title}
                   </a>
                   <div className="text-sm text-muted-foreground">
-                    {money(d.price_paid ?? d.price)} at {d.retailer} · bought by {d.purchased_by} · {new Date(a.created_at).toLocaleDateString()}
+                    {money(d.price_paid ?? d.price)} at {d.retailer} · bought by {members.find((m) => m.id === d.purchased_by)?.name ?? d.purchased_by} · {new Date(a.created_at).toLocaleDateString()}
                   </div>
                 </div>
               </CardContent>

@@ -1,6 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import type { ActivityResponse } from "@stream-io/feeds-react-sdk"
+import { AddGiftDialog } from "./add-gift"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Search01Icon, SparklesIcon } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
@@ -43,7 +45,7 @@ const PRICE_RANGES = [
 ] as const
 
 export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
-  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks, refreshAccess } = useSleighed()
+  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks, refreshAccess, noteDealsAdded } = useSleighed()
   const onFreeTier = !!agent && agent.provider === "claude" && !agent.house
   const is_loading = false
   const [person, setPerson] = useState<string>("all")
@@ -56,6 +58,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
   const [maxPrice, setMaxPrice] = useState<number | null>(null)
   const [running, setRunning] = useState<string | null>(null)
   const [runMsg, setRunMsg] = useState<string | null>(null)
+  const [addGiftOpen, setAddGiftOpen] = useState(false)
 
   const categories = useMemo(
     () => Array.from(new Set(activities.map((a) => (a.custom as unknown as Deal).category).filter(Boolean))).sort(),
@@ -114,9 +117,13 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
     })
   }, [activities, person, category, status, hideGrinch, q, sort, range, maxPrice])
 
+  // The slider reaches the biggest of: any deal's price, or anyone's whole budget.
   const priceCeiling = useMemo(
-    () => Math.ceil(Math.max(50, ...activities.map((a) => (a.custom as unknown as Deal).price ?? 0)) / 10) * 10,
-    [activities]
+    () =>
+      Math.ceil(
+        Math.max(50, ...activities.map((a) => (a.custom as unknown as Deal).price ?? 0), ...recipients.map((r) => Number(r.budget) || 0)) / 10
+      ) * 10,
+    [activities, recipients]
   )
 
   async function runAgent() {
@@ -133,6 +140,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         try {
           const d = await relayToLocalAgent(session.listId, "check", r.id)
           added += (d as { added?: number }).added ?? 0
+          noteDealsAdded((d as { newDeals?: ActivityResponse[] }).newDeals ?? [])
           void refreshAccess() // show this person's new deals now, not after a page refresh
         } catch (e) {
           setRunMsg((e as Error).message)
@@ -152,6 +160,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         break
       }
       added += d.added ?? 0
+      noteDealsAdded(d.newDeals ?? [])
       void refreshAccess() // show this person's new deals now, not after a page refresh
     }
     setRunning(null)
@@ -180,6 +189,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <AddGiftDialog open={addGiftOpen} onOpenChange={setAddGiftOpen} defaultPerson={person} />
       {/* Budget strip */}
       <section className="rounded-3xl bg-card p-4 shadow-sm ring-1 ring-border">
         <div className="mb-3 flex items-start justify-between gap-3">
@@ -197,6 +207,12 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
                 .join(" · ")}
             </span>
           </div>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {!session.readOnly && (
+            <Button size="sm" variant="outline" onClick={() => setAddGiftOpen(true)} title="Add a gift you found or already bought">
+              ＋ Add a gift
+            </Button>
+          )}
           {(
             <Button
               size="sm"
@@ -213,8 +229,21 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
                   : `Ask ${agent?.name ?? "your agent"} to check deals`}
             </Button>
           )}
+          </div>
         </div>
-        {runMsg && <p className="mb-3 text-sm text-evergreen">{runMsg}</p>}
+        {runMsg && (
+          <div className="mb-3 flex flex-col gap-0.5 text-sm">
+            <p className="text-evergreen">{runMsg}</p>
+            {!running && (
+              <p className="text-xs text-muted-foreground">
+                Just asked {agent?.name ?? "your agent"} and not seeing anything new?{" "}
+                <button type="button" className="font-semibold text-primary underline" onClick={() => window.location.reload()}>
+                  Refresh the page
+                </button>
+              </p>
+            )}
+          </div>
+        )}
         <div className="flex gap-2 overflow-x-auto pb-1">
           {isOwner && (
             <button
@@ -323,7 +352,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
           </button>
         ))}
         <label className="ml-auto flex items-center gap-2 text-sm font-semibold">
-          <span className="whitespace-nowrap">Up to {maxPrice == null ? "any" : money(maxPrice)}</span>
+          <span className="whitespace-nowrap">Up to {maxPrice == null ? `${money(priceCeiling)}+` : money(maxPrice)}</span>
           <input
             type="range"
             min={5}

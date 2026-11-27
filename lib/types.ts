@@ -1,6 +1,7 @@
 // Shared shapes for Sleighed. Stored as `custom` data on Stream Feeds activities.
 
-export type PriceEvidence = "verified_history" | "advertised" | "estimated" | "good_value"
+/** "manual" = a gift a family member added themselves (not from the deal finder). */
+export type PriceEvidence = "verified_history" | "advertised" | "estimated" | "good_value" | "manual"
 
 /** How a list counts progress: dollars per person, number of gifts per person, or both. */
 export type TrackMode = "budget" | "count" | "both"
@@ -153,6 +154,7 @@ export const EVIDENCE_LABEL: Record<PriceEvidence, string> = {
   advertised: "Retailer sale",
   estimated: "Estimated",
   good_value: "Good value",
+  manual: "Added by family",
 }
 
 export type GrinchVerdict = "genuine" | "fair" | "inflated" | "unverified"
@@ -233,7 +235,9 @@ export const giftSearchUrl = (title: string) => `https://www.google.com/search?t
 
 /** Where "View deal" should go: the product link, or a search for it when there isn't one. */
 export function dealLink(d: { url?: string | null; title: string }) {
-  return isWebLink(d.url) ? { href: d.url.trim(), direct: true } : { href: giftSearchUrl(d.title), direct: false }
+  if (!isWebLink(d.url)) return { href: giftSearchUrl(d.title), direct: false }
+  const href = d.url.trim()
+  return { href, direct: !href.startsWith("https://www.google.com/search?tbm=shop") }
 }
 
 /** Break a long evidence note into short points: by line, or else by sentence. */

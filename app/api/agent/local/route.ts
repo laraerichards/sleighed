@@ -43,7 +43,7 @@ export const POST = handle(async (req: Request) => {
   if (b.step === "import") {
     try {
       const result = await importAgentReply(listId, r, persona, { id: fam.id, name: fam.name }, b.reply)
-      return Response.json({ ok: true, added: result.added, changes: result.changes })
+      return Response.json({ ok: true, added: result.added, changes: result.changes, newDeals: result.newDeals })
     } catch (e) {
       if (e instanceof AgentReplyError) throw new AuthError(422, e.message)
       throw e

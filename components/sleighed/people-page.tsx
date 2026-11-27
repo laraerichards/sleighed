@@ -12,7 +12,7 @@ import { SecretFrom, useSecretLabel } from "./wizard"
 
 const MODES: { id: TrackMode; title: string; blurb: string; emoji: string }[] = [
   { id: "budget", emoji: "💰", title: "Budget", blurb: "Dollars per person" },
-  { id: "count", emoji: "🎁", title: "Gifts", blurb: "Number of gifts per person" },
+  { id: "count", emoji: "🎁", title: "# of gifts", blurb: "Number of gifts per person" },
   { id: "both", emoji: "✨", title: "Both", blurb: "Dollars and gift count" },
 ]
 

@@ -148,8 +148,8 @@ function InboxRow({
   if (item.kind === "chat") {
     const activity = deals.find((a) => a.id === item.dealId)
     return (
-      <Card className={cn("transition-shadow", activity && !readOnly && "cursor-pointer hover:shadow-md")}>
-        <button className="w-full text-left" disabled={!activity || readOnly} onClick={() => activity && onOpenChat(activity)}>
+      <Card className={cn("transition-shadow", activity && "cursor-pointer hover:shadow-md")}>
+        <button className="w-full text-left" disabled={!activity} onClick={() => activity && onOpenChat(activity)}>
           <CardContent className="flex items-start gap-3">
             <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-xl">💬</div>
             <div className="min-w-0 flex-1">
@@ -220,13 +220,18 @@ function InboxRow({
 
 /** Look-only sample family: believable pretend activity built from its real deals. */
 function sampleItems(deals: ActivityResponse[]): Item[] {
-  const pick = (who: string) => deals.find((a) => (a.custom as unknown as Deal).recipient_name === who)
+  // Prefer a gift that's still up for grabs, so the chatter matches the cards.
+  const pick = (who: string) => {
+    const theirs = deals.filter((a) => (a.custom as unknown as Deal).recipient_name === who)
+    return theirs.find((a) => (a.custom as unknown as Deal).status !== "purchased") ?? theirs[0]
+  }
   const now = Date.now()
   const script: { mins: number; who: string; kind: "chat" | "share"; for: string; text: string }[] = [
-    { mins: 12, who: "Mom", kind: "chat", for: "Nephew", text: "👍 he'll lose his mind over this one" },
+    { mins: 12, who: "Sister", kind: "chat", for: "Boyfriend", text: "Perfect. Want me to check tour dates?" },
+    { mins: 31, who: "You", kind: "chat", for: "Mom", text: "Deal 🙌 I'll tap \"I'll get this\" so nobody else buys it" },
     { mins: 120, who: "Brother", kind: "share", for: "Dad", text: "Saw this and thought of Dad's garage" },
     { mins: 300, who: "Dad", kind: "chat", for: "Brother", text: "He already has the cat set. Go with Eevee?" },
-    { mins: 26 * 60, who: "Mom", kind: "share", for: "Nephew", text: "Want to go halves on this?" },
+    { mins: 26 * 60, who: "Mom", kind: "share", for: "Sister", text: "Want to go halves on this?" },
     { mins: 50 * 60, who: "Brother", kind: "chat", for: "Mom", text: "Claimed it! Don't buy this one 🙅" },
   ]
   return script.flatMap((s, i): Item[] => {

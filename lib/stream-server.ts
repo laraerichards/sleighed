@@ -114,7 +114,10 @@ export async function ensureList(listId: string, memberId: string) {
         continue
       }
       await c.feeds.feed("secret", s.feedId).updateFeedMembers({ operation: "upsert", members: [{ user_id: memberId, role: "feed_member" }] })
-      await c.chat.channel("messaging", secretChannelId(s.feedId)).update({ add_members: [{ user_id: memberId }] })
+      // Make sure the secret chat exists (older data may lack it) before adding the member.
+      const ch = c.chat.channel("messaging", secretChannelId(s.feedId))
+      await ch.getOrCreate({ data: { created_by_id: listId, custom: { sleighed_list: listId, secret_for: s.recipientId } } })
+      await ch.update({ add_members: [{ user_id: memberId }] })
     }
   }
 }

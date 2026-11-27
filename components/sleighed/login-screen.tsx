@@ -93,7 +93,7 @@ export function AuthScreen({
                 <span className="flex flex-col">
                   <span className="font-heading text-base font-semibold text-secondary-foreground">Snoop on a sample family</span>
                   <span className="text-xs text-muted-foreground">
-                    No account needed. Meet gadget-hoarding Dad and his fire-truck-crazy grandkid.
+                    No account needed. Meet gadget-hoarding Dad and skincare-obsessed Sister.
                   </span>
                 </span>
               </button>

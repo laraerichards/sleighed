@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   try {
     const result = await checkRecipient(listId, r, persona, { id: fam.id, name: fam.name })
     if (cred.kind === "sleighed") (cred.source === "free" ? recordFreeSpend : recordHouseSpend)(result.costUsd)
-    return NextResponse.json({ ok: true, added: result.added, changes: result.changes })
+    return NextResponse.json({ ok: true, added: result.added, changes: result.changes, newDeals: result.newDeals })
   } catch (e) {
     if (cred.kind === "sleighed" && cred.source === "free") refundFreeCheck(listId)
     if (e instanceof AgentCallError) return NextResponse.json({ error: e.message, needsKey: true }, { status: 502 })

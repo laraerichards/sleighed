@@ -25,8 +25,11 @@ import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
 
 export function DealCard({ activity, readOnly = false }: { activity: ActivityResponse; readOnly?: boolean }) {
-  const { session, isOwner, openChat } = useSleighed()
+  const { session, isOwner, openChat, members } = useSleighed()
   const d = activity.custom as unknown as Deal
+  const nameOf = (id?: string | null) => (id ? (id === session.userId ? "you" : (members.find((m) => m.id === id)?.name ?? id)) : "")
+  const manual = d.price_evidence === "manual"
+  const addedBy = d as Deal & { added_by?: string; added_by_name?: string }
   const g = grinchIndex(d)
   const link = dealLink(d)
   const points = notePoints(d.evidence_note)
@@ -62,11 +65,19 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="bg-primary/10 font-heading text-primary">{d.recipient_name}</Badge>
           <Badge variant="outline">{d.category}</Badge>
-          <GrinchBadge deal={d} />
-          <span className="ml-auto font-heading text-sm text-gold" title="Gift score: relevance first, savings second">
-            {"★".repeat(Math.round(d.gift_score / 2))}
-            <span className="ml-1 text-muted-foreground">{d.gift_score}/10</span>
-          </span>
+          {manual ? (
+            <span className="ml-auto text-xs font-semibold text-muted-foreground">
+              ✍️ Added by {nameOf(addedBy.added_by) === addedBy.added_by ? (addedBy.added_by_name ?? "family") : nameOf(addedBy.added_by)}
+            </span>
+          ) : (
+            <>
+              <GrinchBadge deal={d} />
+              <span className="ml-auto font-heading text-sm text-gold" title="Gift score: relevance first, savings second">
+                {"★".repeat(Math.round(d.gift_score / 2))}
+                <span className="ml-1 text-muted-foreground">{d.gift_score}/10</span>
+              </span>
+            </>
+          )}
         </div>
 
         <div>
@@ -115,7 +126,7 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
           </div>
         )}
 
-        <div className="rounded-xl bg-muted/70 p-3 text-xs leading-relaxed">
+        {!manual && <div className="rounded-xl bg-muted/70 p-3 text-xs leading-relaxed">
           <div className="font-semibold">
             {EVIDENCE_LABEL[d.price_evidence] ?? d.price_evidence}
             {g.trueDiscount != null && (
@@ -137,10 +148,11 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
             </a>
           )}
           {d.coupon && <div className="mt-2 font-semibold">🏷️ {d.coupon}</div>}
-        </div>
+        </div>}
 
         <p className="text-sm">{d.why}</p>
         {d.safety_note && <p className="text-xs text-muted-foreground">⚠️ {d.safety_note}</p>}
+{!(manual && !d.delivery) && (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <HugeiconsIcon icon={DeliveryTruck01Icon} size={14} className="mt-0.5 shrink-0" />
           <span>
@@ -148,12 +160,13 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
             {d.arrives_by_christmas && d.arrives_by_christmas !== "unknown" && ` · By Christmas: ${d.arrives_by_christmas.replace("order_by:", "order by ")}`}
           </span>
         </p>
+        )}
 
         {(d.claimed_by || purchased) && (
           <div className="rounded-xl border border-dashed border-evergreen/50 bg-secondary/50 px-3 py-2 text-sm font-semibold text-secondary-foreground">
             {purchased
-              ? `🎉 Purchased by ${d.purchased_by}${d.price_paid != null ? ` for ${money(d.price_paid)}` : ""}`
-              : `🙋 ${claimedByMe ? "You're" : `${d.claimed_by} is`} getting this one`}
+              ? `🎉 Purchased by ${nameOf(d.purchased_by)}${d.price_paid != null ? ` for ${money(d.price_paid)}` : ""}`
+              : `🙋 ${claimedByMe ? "You're" : `${nameOf(d.claimed_by)} is`} getting this one`}
           </div>
         )}
 
@@ -206,6 +219,12 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
               </Button>
             )}
           </div>
+        )}
+        {readOnly && (
+          <Button size="sm" variant="ghost" className="self-start" onClick={() => openChat(activity)}>
+            <HugeiconsIcon icon={Comment01Icon} data-icon="inline-start" />
+            Chat
+          </Button>
         )}
         {err && <p className="text-xs text-destructive">{err}</p>}
       </CardContent>

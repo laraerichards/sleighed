@@ -5,48 +5,184 @@
       "id": "dad",
       "name": "Dad",
       "relationship": "Dad",
-            "budget": 150,
+      "budget": 150,
       "gift_count": "3-4",
-      "interests": ["Engineering", "Tinkering", "Fixing things", "Local sports teams", "Travel", "ABBA", "Cheese", "Spicy foods", "Very hard to shop for; owns most things he needs"],
-      "gift_ideas": ["Smartphone thermal camera", "Mechanical engine kit", "Mechanical puzzle box", "Knipex mini pliers", "Cheese curler", "Spicy cheese gift box"],
-      "preferred_price_per_gift": [15, 100],
-      "avoid": ["Generic dad merchandise", "Basic tool sets", "Cheap novelty gadgets"],
-      "preferred_retailers": ["Amazon", "Home Depot", "Etsy", "Uncommon Goods"]
+      "interests": [
+        "Engineering",
+        "Tinkering",
+        "Fixing things",
+        "Local sports teams",
+        "Travel",
+        "ABBA",
+        "Cheese",
+        "Spicy foods",
+        "Very hard to shop for; owns most things he needs"
+      ],
+      "gift_ideas": [
+        "Smartphone thermal camera",
+        "Mechanical engine kit",
+        "Mechanical puzzle box",
+        "Knipex mini pliers",
+        "Cheese curler",
+        "Spicy cheese gift box"
+      ],
+      "preferred_price_per_gift": [
+        15,
+        100
+      ],
+      "avoid": [
+        "Generic dad merchandise",
+        "Basic tool sets",
+        "Cheap novelty gadgets"
+      ],
+      "preferred_retailers": [
+        "Amazon",
+        "Home Depot",
+        "Etsy",
+        "Uncommon Goods"
+      ]
     },
     {
       "id": "mom",
       "name": "Mom",
       "relationship": "Mom",
-            "budget": 125,
+      "budget": 150,
       "gift_count": "3-4",
-      "interests": ["Medical lab science", "Microbiology", "Meals on the go", "Cats", "Statement earrings", "Needs a practical lunch survival kit"],
-      "gift_ideas": ["Heated lunch box", "Travel cutlery kit", "Science-themed earrings", "Scrubs"],
-      "preferred_price_per_gift": [10, 60],
-      "preferred_retailers": ["Target", "Amazon", "Etsy", "FIGS", "Bentgo"]
+      "interests": [
+        "Medical lab science",
+        "Microbiology",
+        "Meals on the go",
+        "Cats",
+        "Statement earrings",
+        "Needs a practical lunch survival kit"
+      ],
+      "gift_ideas": [
+        "Heated lunch box",
+        "Travel cutlery kit",
+        "Science-themed earrings",
+        "Scrubs"
+      ],
+      "preferred_price_per_gift": [
+        10,
+        60
+      ],
+      "preferred_retailers": [
+        "Target",
+        "Amazon",
+        "Etsy",
+        "FIGS",
+        "Bentgo"
+      ]
     },
     {
       "id": "brother",
       "name": "Brother",
       "relationship": "Brother",
-            "budget": 100,
+      "budget": 100,
       "gift_count": "3-4",
-      "interests": ["Engineering", "Sports", "Cats", "LEGO", "Pokemon", "Building things"],
-      "gift_ideas": ["LEGO Pokemon sets", "LEGO Speed Champions", "LEGO cat set", "Card display case"],
-      "preferred_price_per_gift": [10, 60],
-      "avoid": ["Counterfeit Pokemon cards", "Counterfeit LEGO", "Unverified collectible sellers"],
-      "preferred_retailers": ["LEGO", "Target", "Walmart", "Amazon"]
+      "interests": [
+        "Engineering",
+        "Sports",
+        "Cats",
+        "LEGO",
+        "Pokemon",
+        "Building things"
+      ],
+      "gift_ideas": [
+        "LEGO Pokemon sets",
+        "LEGO Speed Champions",
+        "LEGO cat set",
+        "Card display case"
+      ],
+      "preferred_price_per_gift": [
+        10,
+        60
+      ],
+      "avoid": [
+        "Counterfeit Pokemon cards",
+        "Counterfeit LEGO",
+        "Unverified collectible sellers"
+      ],
+      "preferred_retailers": [
+        "LEGO",
+        "Target",
+        "Walmart",
+        "Amazon"
+      ]
     },
     {
-      "id": "nephew",
-      "name": "Nephew",
-      "relationship": "Nephew, age 2-3",
-            "budget": 75,
-      "gift_count": "3-4",
-      "interests": ["Fire trucks", "Cars", "Emergency vehicles", "Active play", "Spanish and English"],
-      "gift_ideas": ["LEGO DUPLO fire truck", "Green Toys fire truck", "Fire truck play tent", "Bilingual vehicle books"],
-      "preferred_price_per_gift": [8, 35],
-      "safety_requirements": ["Age appropriate for under 3", "No small parts", "No button batteries", "No loose magnets"],
-      "preferred_retailers": ["Target", "Walmart", "Amazon", "LEGO", "Green Toys"]
+      "id": "sister",
+      "name": "Sister",
+      "relationship": "Sister",
+      "budget": 100,
+      "gift_count": "2-3",
+      "interests": [
+        "Skin care",
+        "Clean beauty",
+        "Self-care nights",
+        "Sheet masks",
+        "Lip care",
+        "Cozy candles"
+      ],
+      "gift_ideas": [
+        "Korean skin care set",
+        "Silk pillowcase",
+        "LED face mask",
+        "Lip sleeping mask",
+        "Facial gua sha"
+      ],
+      "preferred_price_per_gift": [
+        15,
+        60
+      ],
+      "avoid": [
+        "Strong fragrance",
+        "Generic bath sets",
+        "Products she'd need to patch-test first"
+      ],
+      "preferred_retailers": [
+        "Sephora",
+        "Ulta",
+        "Target",
+        "Amazon"
+      ]
+    },
+    {
+      "id": "boyfriend",
+      "name": "Boyfriend",
+      "relationship": "Boyfriend",
+      "budget": 150,
+      "gift_count": "2-3",
+      "interests": [
+        "Coffee nerd",
+        "Vinyl records",
+        "Weekend hikes",
+        "Cooking on the grill",
+        "Video games"
+      ],
+      "gift_ideas": [
+        "Pour-over coffee kit",
+        "Record cleaning kit",
+        "Trail daypack",
+        "Concert tickets"
+      ],
+      "preferred_price_per_gift": [
+        20,
+        80
+      ],
+      "avoid": [
+        "Cologne",
+        "Generic gift baskets"
+      ],
+      "preferred_retailers": [
+        "Amazon",
+        "REI",
+        "Target",
+        "Etsy"
+      ],
+      "hidden_from": [
+        "Boyfriend"
+      ]
     }
   ]
 }

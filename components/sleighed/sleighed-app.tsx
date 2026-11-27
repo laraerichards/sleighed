@@ -18,6 +18,7 @@ import { Logo, Wordmark } from "./brand"
 import type { Account, Session } from "./login-screen"
 import { AccountMenu } from "./account-menu"
 import { ManageFamilyDialog } from "./invite-dialog"
+import { SampleChatDialog } from "./sample-chat"
 import { GiftChatDialog } from "./gift-chat"
 import { GiftChats } from "./gift-chats"
 import { DealFeed } from "./deal-feed"
@@ -64,6 +65,8 @@ interface Ctx {
   refreshAccess: () => Promise<void>
   /** Show people you just saved right away, while Stream catches up. */
   notePeopleSaved: (people: Recipient[]) => void
+  /** Show deals the agent just added right away, while Stream catches up. */
+  noteDealsAdded: (deals: ActivityResponse[]) => void
   openAddPerson: () => void
   openEditPerson: (r: Recipient) => void
   openManage: () => void
@@ -432,7 +435,17 @@ function AppBody({
     const merged = fromFeeds.map((r) => saved.get(r.id) ?? r)
     return [...merged, ...justSaved.filter((r) => !fromFeeds.some((f) => f.id === r.id))]
   }, [recipientActivities, secretAll, justSaved])
-  const deals = useMemo(() => [...listDeals, ...ofType(secretAll, "deal")].sort(newestFirst), [listDeals, secretAll])
+  // Deals the agent just added, shown until the feeds return them (reads can lag behind writes).
+  const [justAdded, setJustAdded] = useState<ActivityResponse[]>([])
+  const noteDealsAdded = useCallback((acts: ActivityResponse[]) => {
+    if (!acts?.length) return
+    setJustAdded((cur) => [...cur.filter((a) => !acts.some((n) => n.id === a.id)), ...acts])
+  }, [])
+  const deals = useMemo(() => {
+    const fromFeeds = [...listDeals, ...ofType(secretAll, "deal")]
+    const pending = justAdded.filter((a) => !fromFeeds.some((f) => f.id === a.id))
+    return [...fromFeeds, ...pending].sort(newestFirst)
+  }, [listDeals, secretAll, justAdded])
   const purchases = useMemo(() => [...listPurchases, ...ofType(secretAll, "purchase")].sort(newestFirst), [listPurchases, secretAll])
   const checks = useMemo(() => [...listChecks, ...ofType(secretAll, "check")].sort(newestFirst), [listChecks, secretAll])
 
@@ -515,6 +528,7 @@ function AppBody({
     chatClient,
     refreshAccess: refreshAfterEdit,
     notePeopleSaved,
+    noteDealsAdded,
     openAddPerson: () => setAddOpen(true),
     openEditPerson: setEditPerson,
     openManage: () => setManageOpen(true),
@@ -569,7 +583,11 @@ function AppBody({
       </Tabs>
       <ManageFamilyDialog open={manageOpen} onOpenChange={setManageOpen} />
       <AgentSetupDialog open={agentOpen} onOpenChange={setAgentOpen} />
-      <GiftChatDialog activity={chatFor} onClose={() => setChatFor(null)} />
+      {session.readOnly ? (
+        <SampleChatDialog activity={chatFor} onClose={() => setChatFor(null)} onCreateAccount={onCreateAccount} />
+      ) : (
+        <GiftChatDialog activity={chatFor} onClose={() => setChatFor(null)} />
+      )}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-3xl">
           <DialogTitle className="sr-only">Add a person</DialogTitle>
