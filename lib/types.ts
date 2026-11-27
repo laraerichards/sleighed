@@ -46,7 +46,7 @@ export const DEFAULT_GIFTS = 3
 export function giftTarget(r: Pick<Recipient, "gift_target" | "gift_count">) {
   if (r.gift_target && r.gift_target > 0) return r.gift_target
   const nums = (r.gift_count ?? "").match(/\d+/g)?.map(Number) ?? []
-  return nums.length ? Math.max(...nums) : DEFAULT_GIFTS
+  return nums.length ? Math.max(...nums) : 0 // 0 = no gift count set (it's optional)
 }
 
 export type DealStatus = "open" | "claimed" | "purchased"
@@ -252,4 +252,14 @@ export function notePoints(note: string | null | undefined): string[] {
     .split(/(?<=[.!?])\s+(?=[A-Z$"(])/)
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+/**
+ * How a list counts progress when the owner hasn't picked: whatever people's details use.
+ * Budgets only → dollars; gift counts only → gifts; some of each → both.
+ */
+export function inferTrackMode(people: Pick<Recipient, "budget" | "gift_target" | "gift_count">[]): TrackMode {
+  const budgets = people.some((r) => Number(r.budget) > 0)
+  const gifts = people.some((r) => Number(r.gift_target) > 0)
+  return budgets && gifts ? "both" : gifts ? "count" : "budget"
 }

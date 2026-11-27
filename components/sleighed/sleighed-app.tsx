@@ -13,7 +13,7 @@ import { StreamChat } from "stream-chat"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { normalizeRecipient, type Deal, type Recipient, type TrackMode } from "@/lib/types"
+import { inferTrackMode, normalizeRecipient, type Deal, type Recipient, type TrackMode } from "@/lib/types"
 import { Logo, Wordmark } from "./brand"
 import type { Account, Session } from "./login-screen"
 import { AccountMenu } from "./account-menu"
@@ -475,8 +475,9 @@ function AppBody({
   )
   const checks = useMemo(() => [...listChecks, ...ofType(secretAll, "check")].sort(newestFirst), [listChecks, secretAll])
 
+  // The owner's pick from the Deals toggle, or else whatever people's details use (budget, # of gifts, or both).
   const listMode: TrackMode =
-    (recipientActivities.find((a) => a.type === "settings")?.custom as { mode?: TrackMode } | undefined)?.mode ?? "budget"
+    (recipientActivities.find((a) => a.type === "settings")?.custom as { mode?: TrackMode } | undefined)?.mode ?? inferTrackMode(recipients)
   const [viewMode, setViewMode] = useState<TrackMode | null>(null)
   const mode = viewMode ?? listMode
   const isOwner = session.isOwner

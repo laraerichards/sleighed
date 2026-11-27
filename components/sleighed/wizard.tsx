@@ -8,11 +8,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { DEFAULT_BUDGET, DEFAULT_GIFTS, RELATIONSHIPS, STORE_OPTIONS, giftTarget, slugify, tracksBudget, tracksGifts, type Recipient } from "@/lib/types"
+import { RELATIONSHIPS, STORE_OPTIONS, giftTarget, slugify, type Recipient } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
-import { ModeToggle } from "./mode-toggle"
 import { nextSamplePerson, pretendFind } from "./sample-finds"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
@@ -24,8 +23,8 @@ const blank = (): Recipient => ({
   name: "",
   relationship: "",
   occasion: "Christmas",
-  budget: DEFAULT_BUDGET,
-  gift_target: DEFAULT_GIFTS,
+  budget: 0, // optional: 0 = no budget
+  gift_target: 0, // optional: 0 = no gift count
   interests: "",
   stores: [],
 })
@@ -33,7 +32,7 @@ const blank = (): Recipient => ({
 /** addMode: walk through the wizard for one new person only (from the "+ Add person" button). */
 export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; addMode?: boolean; edit?: Recipient }) {
   const single = addMode || !!edit
-  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved, addPreviewPeople, addPreviewDeal } = useSleighed()
+  const { recipients, session, isOwner, refreshAccess, notePeopleSaved, addPreviewPeople, addPreviewDeal } = useSleighed()
   // Sample family: visitors can try the wizard; the person stays in this tab only.
   const preview = session.readOnly
   const [step, setStep] = useState(0)
@@ -125,13 +124,14 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
           </nav>
           <span className={cn(single && "pr-8")}>
             {single
-              ? [tracksBudget(mode) && money(Number(people[0]?.budget) || 0), tracksGifts(mode) && `${giftTarget(people[0] ?? {})} gifts`].filter(Boolean).join(" · ")
-              : `${valid.length} ${valid.length === 1 ? "person" : "people"} · ${[
-                  tracksBudget(mode) && `${money(total)} budget`,
-                  tracksGifts(mode) && `${valid.reduce((s, p) => s + giftTarget(p), 0)} gifts`,
+              ? amounts(people[0] ?? blank())
+              : [
+                  `${valid.length} ${valid.length === 1 ? "person" : "people"}`,
+                  total > 0 && `${money(total)} budget`,
+                  valid.some((p) => giftTarget(p) > 0) && `${valid.reduce((s, p) => s + giftTarget(p), 0)} gifts`,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}`}
+                  .join(" · ")}
           </span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-muted">
@@ -142,11 +142,6 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
 
       {step === 0 && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3">
-            <span className="text-sm font-semibold">Count by</span>
-            <ModeToggle size="md" />
-            <span className="text-xs text-muted-foreground">Applies to the whole list. Change it any time.</span>
-          </div>
           {people.map((p, i) => (
             <Card key={i} className="relative">
               <CardContent className="flex flex-col gap-3">
@@ -172,23 +167,23 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
                   <Input value={p.occasion ?? ""} placeholder="Christmas" onChange={(e) => update(i, { occasion: e.target.value })} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Total budget ($)">
+                  <Field label="Total budget (optional)">
                     <Input
                       inputMode="numeric"
-                      value={p.budget}
+                      value={p.budget ? String(p.budget) : ""}
+                      placeholder="$ e.g. 100"
                       aria-describedby={`budget-hint-${i}`}
-                      className={cn(!tracksBudget(mode) && "opacity-60")}
                       onChange={(e) => update(i, { budget: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })}
                     />
                     <span id={`budget-hint-${i}`} className="text-xs text-muted-foreground">
                       For all of {p.name.trim() || "their"}{p.name.trim() ? "'s" : ""} gifts combined
                     </span>
                   </Field>
-                  <Field label="# of gifts">
+                  <Field label="# of gifts (optional)">
                     <Input
                       inputMode="numeric"
-                      value={giftTarget(p)}
-                      className={cn(!tracksGifts(mode) && "opacity-60")}
+                      value={p.gift_target ? String(p.gift_target) : ""}
+                      placeholder="e.g. 3"
                       onChange={(e) => update(i, { gift_target: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })}
                     />
                   </Field>
@@ -302,6 +297,12 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
       </div>
     </div>
   )
+}
+
+/** "$100 · 3 gifts", or just the parts that are filled in (both are optional). */
+function amounts(r: Pick<Recipient, "budget" | "gift_target" | "gift_count">) {
+  const n = giftTarget(r)
+  return [Number(r.budget) > 0 && money(Number(r.budget)), n > 0 && `${n} gift${n === 1 ? "" : "s"}`].filter(Boolean).join(" · ")
 }
 
 const OTHER = "__other"
@@ -461,7 +462,7 @@ function PersonHeader({ r }: { r: Recipient }) {
           )}
         </div>
         <div className="text-xs text-muted-foreground">
-          {[r.relationship, r.occasion, money(r.budget), `${giftTarget(r)} gift${giftTarget(r) === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+          {[r.relationship, r.occasion, amounts(r)].filter(Boolean).join(" · ")}
         </div>
       </div>
     </div>

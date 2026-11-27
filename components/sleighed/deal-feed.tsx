@@ -285,12 +285,12 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
               Add person
             </button>
           )}
-          <PersonChip active={person === "all"} onClick={() => setPerson("all")} label="Everyone" sub={`${recipients.length} people`} />
+          <PersonChip active={person === "all"} onClick={() => setPerson("all")} label="Everyone" sub={`${recipients.length} ${recipients.length === 1 ? "person" : "people"}`} />
           {recipients.map((r) => {
             const s = spent[r.id] ?? 0
             const n = bought[r.id] ?? 0
             const target = giftTarget(r)
-            const giftPct = Math.min(100, (n / target) * 100)
+            const giftPct = target > 0 ? Math.min(100, (n / target) * 100) : 0
             const budgetPct = r.budget ? Math.min(100, (s / r.budget) * 100) : 0
             // In "both" mode the bar follows whichever is closer to done.
             const pct = mode === "count" ? giftPct : mode === "both" ? Math.max(giftPct, budgetPct) : budgetPct
@@ -300,14 +300,17 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
                 active={person === r.id}
                 onClick={() => setPerson(r.id)}
                 label={`${r.hidden_from?.length ? "🤫 " : ""}${r.name}`}
-                sub={[
-                  tracksBudget(mode) && `${money(s)} / ${money(r.budget)}`,
-                  tracksGifts(mode) && `${n}/${target} gift${target === 1 ? "" : "s"}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                sub={
+                  [
+                    // Budget and # of gifts are optional per person: show what's set, or what's been bought.
+                    tracksBudget(mode) && (r.budget > 0 ? `${money(s)} / ${money(r.budget)}` : s > 0 && `${money(s)} spent`),
+                    tracksGifts(mode) && (target > 0 ? `${n}/${target} gift${target === 1 ? "" : "s"}` : n > 0 && `${n} bought`),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || (mode === "count" ? "No gift count set" : mode === "both" ? "Nothing set yet" : "No budget set")
+                }
                 pct={pct}
-                over={(tracksGifts(mode) && n > target) || (tracksBudget(mode) && s > r.budget)}
+                over={(tracksGifts(mode) && target > 0 && n > target) || (tracksBudget(mode) && r.budget > 0 && s > r.budget)}
               />
             )
           })}

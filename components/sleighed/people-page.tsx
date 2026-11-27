@@ -29,7 +29,7 @@ export function PeoplePage() {
   // Start from what's saved; re-sync when people change underneath us (live feed).
   const saved = useMemo(
     () => ({
-      values: Object.fromEntries(recipients.map((r) => [r.id, { budget: String(r.budget ?? 0), gifts: String(giftTarget(r)) }])),
+      values: Object.fromEntries(recipients.map((r) => [r.id, { budget: r.budget ? String(r.budget) : "", gifts: giftTarget(r) ? String(giftTarget(r)) : "" }])),
       hidden: Object.fromEntries(recipients.map((r) => [r.id, r.hidden_from ?? []])),
     }),
     [recipients]
@@ -242,6 +242,7 @@ function PersonRow({
                 className="w-20 text-right"
                 inputMode="decimal"
                 aria-label={`${r.name} budget`}
+                placeholder="none"
                 value={v.budget}
                 onChange={(e) => onValue({ ...v, budget: e.target.value.replace(/[^0-9.]/g, "") })}
               />
@@ -253,6 +254,7 @@ function PersonRow({
                 className="w-14 text-right"
                 inputMode="numeric"
                 aria-label={`${r.name} number of gifts`}
+                placeholder="–"
                 value={v.gifts}
                 onChange={(e) => onValue({ ...v, gifts: e.target.value.replace(/[^0-9]/g, "") })}
               />
