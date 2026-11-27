@@ -10,9 +10,23 @@ const nunito = Nunito({ subsets: ["latin"], variable: "--font-sans" })
 const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700"] })
 const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
 
+const description = "Family gift lists, a deal-hunting agent, and a chat for every gift. Built on Stream Feeds + Chat."
+
 export const metadata: Metadata = {
+  // Makes the link-preview image an absolute URL so iMessage, Slack, etc. can fetch it.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://sleighed.app"),
   title: "Sleighed — Christmas shopping, conquered.",
-  description: "A gift-deal agent and shared family feed built on Stream Feeds.",
+  description,
+  applicationName: "Sleighed",
+  appleWebApp: { title: "Sleighed", capable: true, statusBarStyle: "default" },
+  openGraph: {
+    type: "website",
+    siteName: "Sleighed",
+    title: "Sleighed — Christmas shopping, conquered.",
+    description,
+    url: "/",
+  },
+  twitter: { card: "summary_large_image", title: "Sleighed — Christmas shopping, conquered.", description },
 }
 
 export default function RootLayout({
