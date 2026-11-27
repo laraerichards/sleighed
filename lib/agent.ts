@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import { z } from "zod"
 import { addCheck, addDeal, listAll, stream } from "./stream-server"
 import { AGENT_API_VERSION, callAgent } from "./agent-webhook"
-import type { Deal, Recipient } from "./types"
+import { giftSearchUrl, isWebLink, type Deal, type Recipient } from "./types"
 
 // Research runs on Sonnet for everyone (about half Opus's price per token). Most of a check's cost is
 // web pages read into context, so searches, page reads and page length are capped too.
@@ -70,6 +70,7 @@ const DealSchema = z.object({
   safety_note: z.string().nullable(),
   typical_price: z.number().nullable(),
   lowest_recent_price: z.number().nullable(),
+  where_to_buy: z.array(z.object({ store: z.string(), price: z.number().nullable(), url: z.string().nullable(), note: z.string().nullable() })),
 })
 const DealsSchema = z.object({ summary: z.string(), deals: z.array(DealSchema) })
 
@@ -100,6 +101,19 @@ const LenientDealSchema = z
     safety_note: opt(z.string().max(300)),
     typical_price: opt(z.number().nonnegative()),
     lowest_recent_price: opt(z.number().nonnegative()),
+    // Up to three stores to buy it from, cheapest first.
+    where_to_buy: z
+      .array(
+        z.object({
+          store: z.string().min(1).max(60),
+          price: opt(z.number().nonnegative()),
+          url: opt(z.string().url()),
+          note: opt(z.string().max(60)),
+        })
+      )
+      .max(3)
+      .optional()
+      .default([]),
   })
   .strip()
 const LenientDealsSchema = z.object({
@@ -141,6 +155,15 @@ export const DEALS_JSON_SCHEMA = {
           safety_note: nullable("string"),
           typical_price: nullable("number"),
           lowest_recent_price: nullable("number"),
+          where_to_buy: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["store", "price", "url", "note"],
+              properties: { store: { type: "string" }, price: nullable("number"), url: nullable("string"), note: nullable("string") },
+            },
+          },
         },
       },
     },
@@ -258,7 +281,7 @@ async function researchWithClaude(input: ResearchInput, persona: AgentPersona, b
       content: `${profile(input.recipient, input.location)}
 
 ${existingLines ? `Already on the list (re-check current price for these and report changes):\n${existingLines}\n` : ""}
-Find the 4-6 best gift candidates live right now, each with a direct purchase link, current price and price evidence. Write a concise research report.`,
+Find the 4-6 best gift candidates live right now, each with a direct purchase link, current price and price evidence. For each, name up to 3 stores selling it with their price and link (cheapest first). Write a concise research report.`,
     },
   ]
   let research: Anthropic.Beta.BetaMessage | null = null
@@ -296,7 +319,7 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
     messages: [
       {
         role: "user",
-        content: `Convert this gift research report into JSON. Copy facts exactly; use null for anything the report did not confirm. Do not add products that are not in the report. gift_score is 1-10 overall gift value. Write "summary" as ${persona.name}, the family's deal elf, in one or two sentences that are ${persona.voice}; keep every fact accurate. typical_price / lowest_recent_price only when the report cites a price-history source. Category must be one of: ${CATEGORY_LIST}.\n\n${report}`,
+        content: `Convert this gift research report into JSON. Copy facts exactly; use null for anything the report did not confirm. Do not add products that are not in the report. gift_score is 1-10 overall gift value. Write "summary" as ${persona.name}, the family's deal elf, in one or two sentences that are ${persona.voice}; keep every fact accurate. typical_price / lowest_recent_price only when the report cites a price-history source. where_to_buy: up to 3 stores from the report, cheapest first, each with price and url only if the report gave them and a note of 4 words or fewer (e.g. "out of stock", "sale ends Sunday"); empty array if none. evidence_note: 2-4 short points, each on its own line starting with "- ", each under 15 words; do not repeat the where_to_buy prices. coupon: code first, then the terms in under 12 words. Category must be one of: ${CATEGORY_LIST}.\n\n${report}`,
       },
     ],
   })
@@ -348,7 +371,9 @@ async function publish(
   const today = new Date().toISOString().slice(0, 10)
   let added = 0
   const changes: string[] = []
-  for (const d of result.deals) {
+  for (const found of result.deals) {
+    // No working link? Point at a shopping search for it instead of leaving a dead button.
+    const d = isWebLink(found.url) ? found : { ...found, url: giftSearchUrl(found.title) }
     const match = existing.find((a) => (a.custom as unknown as Deal).url === d.url)
     if (match) {
       const prev = match.custom as unknown as Deal
@@ -365,6 +390,7 @@ async function publish(
             "custom.evidence_note": d.evidence_note,
             "custom.typical_price": d.typical_price,
             "custom.lowest_recent_price": d.lowest_recent_price,
+            "custom.where_to_buy": d.where_to_buy ?? [],
             "custom.checked_at": today,
           },
         })

@@ -6,7 +6,7 @@ import type { Channel as ChatChannel } from "stream-chat"
 import { Channel, Chat, MessageComposer, MessageList } from "stream-chat-react"
 import { useTheme } from "next-themes"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import type { Deal } from "@/lib/types"
+import { dealLink, type Deal } from "@/lib/types"
 import { money } from "./brand"
 import { ChristmasAvatar } from "./christmas-avatar"
 import { post, useSleighed } from "./sleighed-app"
@@ -54,7 +54,7 @@ export function GiftChatDialog({ activity, onClose }: { activity: ActivityRespon
             <DialogDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-heading font-bold text-primary">{money(deal.price)}</span>
               <span>{deal.retailer}</span>
-              <a href={deal.url} target="_blank" rel="noreferrer" className="font-semibold underline">
+              <a href={dealLink(deal).href} target="_blank" rel="noreferrer" className="font-semibold underline">
                 View deal
               </a>
               {secret && <span className="text-evergreen">🤫 {deal.recipient_name} can&apos;t see this chat</span>}

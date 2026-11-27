@@ -18,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { EVIDENCE_LABEL, grinchIndex, type Deal } from "@/lib/types"
+import { EVIDENCE_LABEL, dealLink, grinchIndex, giftSearchUrl, isWebLink, notePoints, type Deal } from "@/lib/types"
 import { GrinchBadge } from "./grinch-badge"
 import { cn } from "@/lib/utils"
 import { money } from "./brand"
@@ -28,6 +28,14 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
   const { session, isOwner, openChat } = useSleighed()
   const d = activity.custom as unknown as Deal
   const g = grinchIndex(d)
+  const link = dealLink(d)
+  const points = notePoints(d.evidence_note)
+  // Each store gets its own button; without a link, it searches for the gift at that store.
+  const stores = (d.where_to_buy ?? []).map((w) =>
+    isWebLink(w.url)
+      ? { ...w, href: w.url.trim(), direct: true }
+      : { ...w, href: giftSearchUrl(`${d.title} ${w.store}`), direct: false }
+  )
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [buyOpen, setBuyOpen] = useState(false)
@@ -67,12 +75,45 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className="font-heading text-2xl font-bold text-primary">{money(d.price)}</span>
+          {d.price != null ? (
+            <span className="font-heading text-2xl font-bold text-primary">{money(d.price)}</span>
+          ) : (
+            <span className="font-heading text-base font-semibold text-muted-foreground">Price not confirmed</span>
+          )}
           {d.original_price != null && d.original_price !== d.price && (
-            <span className="text-sm text-muted-foreground line-through">{money(d.original_price)}</span>
+            <span className={cn("text-sm text-muted-foreground", d.price != null && "line-through")}>
+              {d.price == null && "List "}
+              {money(d.original_price)}
+            </span>
           )}
           {g.advertised != null && g.advertised > 0 && <span className="text-sm font-semibold text-evergreen">{g.advertised}% off advertised</span>}
         </div>
+
+        {stores.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <div className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Where to buy</div>
+            <ul className="flex flex-col divide-y rounded-xl border">
+              {stores.map((w, n) => (
+                <li key={`${w.store}-${n}`} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{w.store}</span>
+                    {w.note && <span className="block truncate text-xs text-muted-foreground">{w.note}</span>}
+                  </span>
+                  <span className="shrink-0 font-heading font-bold tabular-nums">{w.price != null ? money(w.price) : "—"}</span>
+                  <Button
+                    size="xs"
+                    variant={n === 0 ? "default" : "outline"}
+                    render={<a href={w.href} target="_blank" rel="noreferrer" />}
+                    nativeButton={false}
+                    title={w.direct ? undefined : "No working link was found, so this searches that store for it"}
+                  >
+                    {w.direct ? "View deal" : "🔍 Find it"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="rounded-xl bg-muted/70 p-3 text-xs leading-relaxed">
           <div className="font-semibold">
@@ -83,18 +124,19 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
               </span>
             )}
           </div>
-          <div className="text-muted-foreground">
-            {d.evidence_note}
-            {d.evidence_url && (
-              <>
-                {" "}
-                <a href={d.evidence_url} target="_blank" rel="noreferrer" className="underline">
-                  source
-                </a>
-              </>
-            )}
-          </div>
-          {d.coupon && <div className="mt-1 font-semibold">Code: {d.coupon}</div>}
+          {points.length > 0 && (
+            <ul className="mt-2 flex list-disc flex-col gap-0.5 pl-4 text-muted-foreground">
+              {points.map((pt, n) => (
+                <li key={n}>{pt}</li>
+              ))}
+            </ul>
+          )}
+          {d.evidence_url && (
+            <a href={d.evidence_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-muted-foreground underline">
+              Price source
+            </a>
+          )}
+          {d.coupon && <div className="mt-2 font-semibold">🏷️ {d.coupon}</div>}
         </div>
 
         <p className="text-sm">{d.why}</p>
@@ -117,10 +159,17 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
 
         {!readOnly && (
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button size="sm" render={<a href={d.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+{stores.length === 0 && (
+            <Button
+              size="sm"
+              render={<a href={link.href} target="_blank" rel="noreferrer" />}
+              nativeButton={false}
+              title={link.direct ? undefined : "The agent didn't find a working link, so this searches for it"}
+            >
               <HugeiconsIcon icon={Link01Icon} data-icon="inline-start" />
-              View deal
+              {link.direct ? "View deal" : "🔍 Find it"}
             </Button>
+            )}
             {!purchased && !d.claimed_by && (
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => act("claim")}>
                 🙋 I&apos;ll get this

@@ -1,7 +1,7 @@
 "use client"
 
 import { Card, CardContent } from "@/components/ui/card"
-import type { Deal } from "@/lib/types"
+import { dealLink, type Deal } from "@/lib/types"
 import { money } from "./brand"
 import { useSleighed } from "./sleighed-app"
 
@@ -31,7 +31,7 @@ export function PurchasedFeed() {
                 <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-evergreen text-xl">✅</div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold uppercase tracking-wide text-evergreen">For {d.recipient_name}</div>
-                  <a href={d.url} target="_blank" rel="noreferrer" className="font-heading font-semibold leading-tight hover:underline">
+                  <a href={dealLink(d).href} target="_blank" rel="noreferrer" className="font-heading font-semibold leading-tight hover:underline">
                     {d.title}
                   </a>
                   <div className="text-sm text-muted-foreground">

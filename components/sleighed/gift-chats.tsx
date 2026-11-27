@@ -5,7 +5,7 @@ import { useFeedActivities, type ActivityResponse } from "@stream-io/feeds-react
 import { nsToDate } from "stream-chat"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import type { Deal } from "@/lib/types"
+import { dealLink, type Deal } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
@@ -190,7 +190,7 @@ function InboxRow({
       </button>
       {open && (
         <CardContent className="flex flex-wrap gap-2 border-t pt-3">
-          <Button size="sm" render={<a href={d.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+          <Button size="sm" render={<a href={dealLink(d).href} target="_blank" rel="noreferrer" />} nativeButton={false}>
             View deal
           </Button>
           {!readOnly && item.activity && (

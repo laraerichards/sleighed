@@ -94,6 +94,8 @@ export interface Deal {
   // Grinch Index inputs: typical = recent median selling price from a price-history source.
   typical_price?: number | null
   lowest_recent_price?: number | null
+  /** Up to three stores selling it, cheapest first (newer checks only). */
+  where_to_buy?: { store: string; price: number | null; url: string | null; note: string | null }[] | null
   status: DealStatus
   claimed_by?: string | null
   purchased_by?: string | null
@@ -213,4 +215,35 @@ export function normalizeRecipient(raw: unknown): Recipient {
     stores: Array.isArray(r.stores) ? r.stores : [],
     hidden_from: Array.isArray(r.hidden_from) ? r.hidden_from : [],
   }
+}
+
+/** A real web link (http/https), as opposed to a blank or made-up value. */
+export function isWebLink(u: unknown): u is string {
+  if (typeof u !== "string" || !u.trim()) return false
+  try {
+    const p = new URL(u.trim()).protocol
+    return p === "https:" || p === "http:"
+  } catch {
+    return false
+  }
+}
+
+/** A shopping search for a gift, used when the agent found the item but not a working product link. */
+export const giftSearchUrl = (title: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(title)}`
+
+/** Where "View deal" should go: the product link, or a search for it when there isn't one. */
+export function dealLink(d: { url?: string | null; title: string }) {
+  return isWebLink(d.url) ? { href: d.url.trim(), direct: true } : { href: giftSearchUrl(d.title), direct: false }
+}
+
+/** Break a long evidence note into short points: by line, or else by sentence. */
+export function notePoints(note: string | null | undefined): string[] {
+  const text = (note ?? "").trim()
+  if (!text) return []
+  const lines = text.split(/\n+/).map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean)
+  if (lines.length > 1) return lines
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z$"(])/)
+    .map((s) => s.trim())
+    .filter(Boolean)
 }
