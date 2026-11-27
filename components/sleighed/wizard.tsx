@@ -32,7 +32,9 @@ const blank = (): Recipient => ({
 /** addMode: walk through the wizard for one new person only (from the "+ Add person" button). */
 export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; addMode?: boolean; edit?: Recipient }) {
   const single = addMode || !!edit
-  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved } = useSleighed()
+  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved, addPreviewPeople } = useSleighed()
+  // Sample family: visitors can try the wizard; the person stays in this tab only.
+  const preview = session.readOnly
   const [step, setStep] = useState(0)
   const [people, setPeople] = useState<Recipient[]>(() => (edit ? [edit] : !addMode && recipients.length ? recipients : [blank()]))
   const [busy, setBusy] = useState(false)
@@ -47,7 +49,7 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
   const valid = people.filter((p) => p.name.trim())
   const total = valid.reduce((s, p) => s + (Number(p.budget) || 0), 0)
 
-  if (!isOwner) {
+  if (!isOwner && !preview) {
     return (
       <div className="grid gap-3 md:grid-cols-2">
         {recipients.map((r) => (
@@ -70,6 +72,11 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
     setErr(null)
     try {
       const saved = valid.map((p) => ({ ...p, id: p.id || uniqueId(p.name), budget: Number(p.budget) || 0 }))
+      if (preview) {
+        addPreviewPeople(saved)
+        onDone()
+        return
+      }
       await post("/api/recipients", { listId: session.listId, userId: session.userId, recipients: saved })
       notePeopleSaved(saved)
       void refreshAccess()
@@ -249,6 +256,11 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
       )}
 
       {err && <p className="text-sm text-destructive">{err}</p>}
+      {preview && (
+        <p className="rounded-xl border-2 border-dashed px-3 py-2 text-center text-xs text-muted-foreground">
+          Sample family: anyone you add here only lives in this tab. Nothing is saved, and they disappear when you refresh or leave.
+        </p>
+      )}
 
       <div className="flex justify-between">
         <Button variant="outline" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>

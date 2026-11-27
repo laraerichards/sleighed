@@ -40,6 +40,9 @@
         "Home Depot",
         "Etsy",
         "Uncommon Goods"
+      ],
+      "hidden_from": [
+        "Dad"
       ]
     },
     {
@@ -72,79 +75,6 @@
         "Etsy",
         "FIGS",
         "Bentgo"
-      ]
-    },
-    {
-      "id": "brother",
-      "name": "Brother",
-      "relationship": "Brother",
-      "budget": 100,
-      "gift_count": "3-4",
-      "interests": [
-        "Engineering",
-        "Sports",
-        "Cats",
-        "LEGO",
-        "Pokemon",
-        "Building things"
-      ],
-      "gift_ideas": [
-        "LEGO Pokemon sets",
-        "LEGO Speed Champions",
-        "LEGO cat set",
-        "Card display case"
-      ],
-      "preferred_price_per_gift": [
-        10,
-        60
-      ],
-      "avoid": [
-        "Counterfeit Pokemon cards",
-        "Counterfeit LEGO",
-        "Unverified collectible sellers"
-      ],
-      "preferred_retailers": [
-        "LEGO",
-        "Target",
-        "Walmart",
-        "Amazon"
-      ]
-    },
-    {
-      "id": "sister",
-      "name": "Sister",
-      "relationship": "Sister",
-      "budget": 100,
-      "gift_count": "2-3",
-      "interests": [
-        "Skin care",
-        "Clean beauty",
-        "Self-care nights",
-        "Sheet masks",
-        "Lip care",
-        "Cozy candles"
-      ],
-      "gift_ideas": [
-        "Korean skin care set",
-        "Silk pillowcase",
-        "LED face mask",
-        "Lip sleeping mask",
-        "Facial gua sha"
-      ],
-      "preferred_price_per_gift": [
-        15,
-        60
-      ],
-      "avoid": [
-        "Strong fragrance",
-        "Generic bath sets",
-        "Products she'd need to patch-test first"
-      ],
-      "preferred_retailers": [
-        "Sephora",
-        "Ulta",
-        "Target",
-        "Amazon"
       ]
     },
     {
@@ -182,6 +112,85 @@
       ],
       "hidden_from": [
         "Boyfriend"
+      ]
+    },
+    {
+      "id": "brother",
+      "name": "Brother",
+      "relationship": "Brother",
+      "budget": 100,
+      "gift_count": "3-4",
+      "interests": [
+        "Engineering",
+        "Sports",
+        "Cats",
+        "LEGO",
+        "Pokemon",
+        "Building things"
+      ],
+      "gift_ideas": [
+        "LEGO Pokemon sets",
+        "LEGO Speed Champions",
+        "LEGO cat set",
+        "Card display case"
+      ],
+      "preferred_price_per_gift": [
+        10,
+        60
+      ],
+      "avoid": [
+        "Counterfeit Pokemon cards",
+        "Counterfeit LEGO",
+        "Unverified collectible sellers"
+      ],
+      "preferred_retailers": [
+        "LEGO",
+        "Target",
+        "Walmart",
+        "Amazon"
+      ],
+      "hidden_from": [
+        "Sister"
+      ]
+    },
+    {
+      "id": "sister",
+      "name": "Sister",
+      "relationship": "Sister",
+      "budget": 100,
+      "gift_count": "2-3",
+      "interests": [
+        "Skin care",
+        "Clean beauty",
+        "Self-care nights",
+        "Sheet masks",
+        "Lip care",
+        "Cozy candles"
+      ],
+      "gift_ideas": [
+        "Korean skin care set",
+        "Silk pillowcase",
+        "LED face mask",
+        "Lip sleeping mask",
+        "Facial gua sha"
+      ],
+      "preferred_price_per_gift": [
+        15,
+        60
+      ],
+      "avoid": [
+        "Strong fragrance",
+        "Generic bath sets",
+        "Products she'd need to patch-test first"
+      ],
+      "preferred_retailers": [
+        "Sephora",
+        "Ulta",
+        "Target",
+        "Amazon"
+      ],
+      "hidden_from": [
+        "Brother"
       ]
     }
   ]

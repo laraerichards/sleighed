@@ -228,11 +228,11 @@ function sampleItems(deals: ActivityResponse[]): Item[] {
   const now = Date.now()
   const script: { mins: number; who: string; kind: "chat" | "share"; for: string; text: string }[] = [
     { mins: 12, who: "Sister", kind: "chat", for: "Boyfriend", text: "Perfect. Want me to check tour dates?" },
+    { mins: 20, who: "Mom", kind: "chat", for: "Sister", text: "Good, he'd tell her for sure 😅 What's her favorite color?" },
     { mins: 31, who: "You", kind: "chat", for: "Mom", text: "Deal 🙌 I'll tap \"I'll get this\" so nobody else buys it" },
+    { mins: 47, who: "Boyfriend", kind: "chat", for: "Brother", text: "Smart. I'll grab the Eevee then" },
+    { mins: 63, who: "Mom", kind: "chat", for: "Dad", text: "Ha! Then I'm getting him the cheese curler too" },
     { mins: 120, who: "Brother", kind: "share", for: "Dad", text: "Saw this and thought of Dad's garage" },
-    { mins: 300, who: "Dad", kind: "chat", for: "Brother", text: "He already has the cat set. Go with Eevee?" },
-    { mins: 26 * 60, who: "Mom", kind: "share", for: "Sister", text: "Want to go halves on this?" },
-    { mins: 50 * 60, who: "Brother", kind: "chat", for: "Mom", text: "Claimed it! Don't buy this one 🙅" },
   ]
   return script.flatMap((s, i): Item[] => {
     const a = pick(s.for)

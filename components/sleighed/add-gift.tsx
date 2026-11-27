@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { giftSearchUrl, isWebLink, type Deal } from "@/lib/types"
 import { post, useSleighed } from "./sleighed-app"
 
 /** "+ Add a gift": an idea the deal finder didn't find, or something already bought elsewhere. */
 export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boolean; onOpenChange: (o: boolean) => void; defaultPerson?: string }) {
-  const { session, recipients, noteDealsAdded, refreshAccess, createAccount } = useSleighed()
+  const { session, recipients, noteDealsAdded, refreshAccess, addPreviewDeal } = useSleighed()
   // The sample family is look-only: the form works as a preview, and saving invites you to sign up.
   const preview = session.readOnly
   const [person, setPerson] = useState("")
@@ -42,8 +43,35 @@ export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boo
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (preview) {
+      // Sample family: the gift shows up in this tab only. Nothing is sent or saved.
+      const r = recipients.find((x) => x.id === person)
+      const priceNum = price ? Math.round(Number(price) * 100) / 100 : null
+      addPreviewDeal({
+        recipient_id: person,
+        recipient_name: r?.name ?? "",
+        title: title.trim(),
+        retailer: store.trim() || "Any store",
+        url: isWebLink(url.trim()) ? url.trim() : giftSearchUrl(title.trim()),
+        image_url: null,
+        category: "Added by family",
+        price: priceNum,
+        original_price: null,
+        discount_pct: null,
+        price_evidence: "manual",
+        evidence_note: "",
+        delivery: "",
+        arrives_by_christmas: "unknown",
+        why: note.trim(),
+        gift_score: 0,
+        checked_at: new Date().toISOString().slice(0, 10),
+        status: purchased ? "purchased" : "open",
+        purchased_by: purchased ? "You" : null,
+        price_paid: purchased ? priceNum : null,
+        is_new: true,
+        added_by: "you",
+        added_by_name: "You",
+      } as Deal)
       onOpenChange(false)
-      createAccount()
       return
     }
     setBusy(true)
@@ -114,12 +142,12 @@ export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boo
           {err && <p className="text-sm text-destructive">{err}</p>}
           {preview && (
             <p className="rounded-xl border-2 border-dashed px-3 py-2 text-center text-xs text-muted-foreground">
-              This is the sample family, so nothing gets saved. Make your own family to add gifts for real.
+              Sample family: this gift only lives in this tab. Nothing is saved, and it disappears when you refresh.
             </p>
           )}
           <DialogFooter>
-            <Button type="submit" disabled={busy || (!preview && (!person || title.trim().length < 2))} className="font-heading">
-              {preview ? "Make my own family 🎄" : busy ? "Adding…" : purchased ? "Add to Purchased 🎉" : "Add gift idea 🎄"}
+            <Button type="submit" disabled={busy || !person || title.trim().length < 2} className="font-heading">
+              {busy ? "Adding…" : purchased ? "Add to Purchased 🎉" : "Add gift idea 🎄"}
             </Button>
           </DialogFooter>
         </form>

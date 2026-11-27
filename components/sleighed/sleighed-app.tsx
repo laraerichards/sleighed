@@ -65,6 +65,10 @@ interface Ctx {
   refreshAccess: () => Promise<void>
   /** Show people you just saved right away, while Stream catches up. */
   notePeopleSaved: (people: Recipient[]) => void
+  /** Sample family only: people a visitor adds live in this tab and are never saved. */
+  addPreviewPeople: (people: Recipient[]) => void
+  /** Sample family only: a gift that lives in this tab (pretend Jingle finds, gifts a visitor adds). */
+  addPreviewDeal: (deal: Deal) => void
   /** Show deals the agent just added right away, while Stream catches up. */
   noteDealsAdded: (deals: ActivityResponse[]) => void
   openAddPerson: () => void
@@ -423,6 +427,11 @@ function AppBody({
 
   // People saved a moment ago, shown until the feeds catch up (Stream reads can lag a few seconds).
   const [justSaved, setJustSaved] = useState<Recipient[]>([])
+  // Sample family: people a visitor adds. Kept only in memory for this tab, never sent anywhere.
+  const [previewPeople, setPreviewPeople] = useState<Recipient[]>([])
+  const addPreviewPeople = useCallback((people: Recipient[]) => {
+    setPreviewPeople((cur) => [...cur.filter((c) => !people.some((p) => p.id === c.id)), ...people])
+  }, [])
   const notePeopleSaved = useCallback((people: Recipient[]) => {
     setJustSaved(people)
     setTimeout(() => setJustSaved((cur) => (cur === people ? [] : cur)), 20_000)
@@ -432,23 +441,38 @@ function AppBody({
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
       .map((a) => normalizeRecipient(a.custom))
       .filter((r) => r?.id)
-    if (!justSaved.length) return fromFeeds
+    const withPreview = [...fromFeeds, ...previewPeople.filter((p) => !fromFeeds.some((f) => f.id === p.id))]
+    if (!justSaved.length) return withPreview
     const saved = new Map(justSaved.map((r) => [r.id, r]))
-    const merged = fromFeeds.map((r) => saved.get(r.id) ?? r)
-    return [...merged, ...justSaved.filter((r) => !fromFeeds.some((f) => f.id === r.id))]
-  }, [recipientActivities, secretAll, justSaved])
+    const merged = withPreview.map((r) => saved.get(r.id) ?? r)
+    return [...merged, ...justSaved.filter((r) => !withPreview.some((f) => f.id === r.id))]
+  }, [recipientActivities, secretAll, justSaved, previewPeople])
   // Deals the agent just added, shown until the feeds return them (reads can lag behind writes).
   const [justAdded, setJustAdded] = useState<ActivityResponse[]>([])
   const noteDealsAdded = useCallback((acts: ActivityResponse[]) => {
     if (!acts?.length) return
     setJustAdded((cur) => [...cur.filter((a) => !acts.some((n) => n.id === a.id)), ...acts])
   }, [])
+  // Sample family: deals and purchases a visitor makes. Kept only in memory for this tab.
+  const [previewDeals, setPreviewDeals] = useState<ActivityResponse[]>([])
+  const addPreviewDeal = useCallback((deal: Deal) => {
+    const now = new Date().toISOString()
+    const id = `preview-${Math.random().toString(36).slice(2, 10)}`
+    const base = { created_at: now, updated_at: now, user: { id: session.listId, name: "Sample" } }
+    const acts = [{ ...base, id, type: "deal", custom: deal }] as unknown as ActivityResponse[]
+    if (deal.status === "purchased")
+      acts.push({ ...base, id: `${id}-buy`, type: "purchase", custom: { ...deal, deal_activity_id: id } } as unknown as ActivityResponse)
+    setPreviewDeals((cur) => [...cur, ...acts])
+  }, [session.listId])
   const deals = useMemo(() => {
     const fromFeeds = [...listDeals, ...ofType(secretAll, "deal")]
     const pending = justAdded.filter((a) => !fromFeeds.some((f) => f.id === a.id))
-    return [...fromFeeds, ...pending].sort(newestFirst)
-  }, [listDeals, secretAll, justAdded])
-  const purchases = useMemo(() => [...listPurchases, ...ofType(secretAll, "purchase")].sort(newestFirst), [listPurchases, secretAll])
+    return [...fromFeeds, ...pending, ...ofType(previewDeals, "deal")].sort(newestFirst)
+  }, [listDeals, secretAll, justAdded, previewDeals])
+  const purchases = useMemo(
+    () => [...listPurchases, ...ofType(secretAll, "purchase"), ...ofType(previewDeals, "purchase")].sort(newestFirst),
+    [listPurchases, secretAll, previewDeals]
+  )
   const checks = useMemo(() => [...listChecks, ...ofType(secretAll, "check")].sort(newestFirst), [listChecks, secretAll])
 
   const listMode: TrackMode =
@@ -530,6 +554,8 @@ function AppBody({
     chatClient,
     refreshAccess: refreshAfterEdit,
     notePeopleSaved,
+    addPreviewPeople,
+    addPreviewDeal,
     noteDealsAdded,
     openAddPerson: () => setAddOpen(true),
     openEditPerson: setEditPerson,

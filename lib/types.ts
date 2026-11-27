@@ -97,6 +97,8 @@ export interface Deal {
   lowest_recent_price?: number | null
   /** Up to three stores selling it, cheapest first (newer checks only). */
   where_to_buy?: { store: string; price: number | null; url: string | null; note: string | null }[] | null
+  /** Just found (sample family's pretend Jingle, or gifts added in this tab): shows a "New" sticker. */
+  is_new?: boolean
   status: DealStatus
   claimed_by?: string | null
   purchased_by?: string | null

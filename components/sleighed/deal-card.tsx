@@ -20,15 +20,18 @@ import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { EVIDENCE_LABEL, dealLink, grinchIndex, giftSearchUrl, isWebLink, notePoints, type Deal } from "@/lib/types"
 import { GrinchBadge } from "./grinch-badge"
+import { useSecretLabel } from "./wizard"
 import { cn } from "@/lib/utils"
 import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
 
 export function DealCard({ activity, readOnly = false }: { activity: ActivityResponse; readOnly?: boolean }) {
-  const { session, isOwner, openChat, members } = useSleighed()
+  const { session, isOwner, openChat, members, recipients } = useSleighed()
+  const secretLabel = useSecretLabel()
   const d = activity.custom as unknown as Deal
   const nameOf = (id?: string | null) => (id ? (id === session.userId ? "you" : (members.find((m) => m.id === id)?.name ?? id)) : "")
   const manual = d.price_evidence === "manual"
+  const secretFrom = (recipients.find((r) => r.id === d.recipient_id)?.hidden_from ?? []).map(secretLabel)
   const addedBy = d as Deal & { added_by?: string; added_by_name?: string }
   const g = grinchIndex(d)
   const link = dealLink(d)
@@ -63,7 +66,13 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
     <Card className={cn("overflow-hidden transition-shadow hover:shadow-lg", purchased && "opacity-70")}>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          {d.is_new && <Badge className="bg-gold font-heading text-accent-foreground">✨ New</Badge>}
           <Badge className="bg-primary/10 font-heading text-primary">{d.recipient_name}</Badge>
+          {secretFrom.length > 0 && (
+            <Badge className="bg-evergreen text-white" title="This gift, its chat and its purchase are hidden from them">
+              🤫 hidden from {secretFrom.join(", ")}
+            </Badge>
+          )}
           <Badge variant="outline">{d.category}</Badge>
           {manual ? (
             <span className="ml-auto text-xs font-semibold text-muted-foreground">
@@ -152,7 +161,7 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
 
         <p className="text-sm">{d.why}</p>
         {d.safety_note && <p className="text-xs text-muted-foreground">⚠️ {d.safety_note}</p>}
-{!(manual && !d.delivery) && (
+{!(!d.delivery && (!d.arrives_by_christmas || d.arrives_by_christmas === "unknown")) && (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <HugeiconsIcon icon={DeliveryTruck01Icon} size={14} className="mt-0.5 shrink-0" />
           <span>
@@ -292,48 +301,66 @@ function ShareDialog({
   activityId: string
   onShare: (to: string, note: string) => void
 }) {
-  const { session } = useSleighed()
+  const { session, members, recipients } = useSleighed()
   const [to, setTo] = useState("")
   const [note, setNote] = useState("")
-  const [copied, setCopied] = useState(false)
-  const link = typeof window !== "undefined" ? `${window.location.origin}/?list=${session.listId}#${activityId}` : ""
+  // Never offer people this gift is a secret from (the server double-checks).
+  const hidden = recipients.find((r) => r.id === deal.recipient_id)?.hidden_from ?? []
+  const isHidden = (m: { id: string; email?: string }) => hidden.includes(m.id) || (!!m.email && hidden.includes(`email:${m.email}`))
+  const choices = members.filter((m) => m.id !== session.userId && m.id !== session.listId)
+  const allowed = choices.filter((m) => !isHidden(m))
+  const keptOut = choices.filter(isHidden)
+  const pickedName = members.find((m) => m.id === to)?.name
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="font-heading">Share this gift idea 💌</DialogTitle>
           <DialogDescription>
-            Send {deal.title} to a family member. It lands in their &quot;Shared with me&quot; feed so they can claim it.
+            Send {deal.title} to someone in your family. It lands in their Inbox so they can claim it.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
-          <Input placeholder="Family member's name (e.g. Grandpa)" value={to} onChange={(e) => setTo(e.target.value)} />
+          {allowed.length ? (
+            <div className="flex flex-wrap gap-2">
+              {allowed.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={to === m.id}
+                  onClick={() => setTo(m.id)}
+                  className={cn(
+                    "rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all",
+                    to === m.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-primary/60"
+                  )}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+              No one to share with yet. Invite family from 👪 Manage family.
+            </p>
+          )}
+          {keptOut.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              🤫 Not shown: {keptOut.map((m) => m.name).join(", ")}. This gift is a secret from them.
+            </p>
+          )}
           <Textarea placeholder={`Want to go in on this for ${deal.recipient_name}?`} value={note} onChange={(e) => setNote(e.target.value)} />
-          <div className="flex items-center gap-2 rounded-xl bg-muted p-2 text-xs">
-            <span className="truncate">{link}</span>
-            <Button
-              size="xs"
-              variant="outline"
-              className="ml-auto"
-              onClick={() => {
-                navigator.clipboard.writeText(link).then(() => setCopied(true))
-              }}
-            >
-              {copied ? "Copied!" : "Copy invite link"}
-            </Button>
-          </div>
         </div>
         <DialogFooter>
           <Button
-            disabled={!to.trim()}
+            disabled={!to}
             onClick={() => {
-              onShare(to.trim(), note.trim())
+              onShare(to, note.trim())
               onOpenChange(false)
               setTo("")
               setNote("")
             }}
           >
-            Send to {to.trim() || "…"}
+            Send to {pickedName ?? "…"}
           </Button>
         </DialogFooter>
       </DialogContent>

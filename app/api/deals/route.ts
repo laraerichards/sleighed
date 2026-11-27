@@ -2,9 +2,9 @@ import { isHiddenFrom } from "@/lib/people"
 import { NextResponse } from "next/server"
 import { AuthError, currentUser } from "@/lib/auth"
 import { assertCanChange, assertMember } from "@/lib/guard"
-import { isOwner } from "@/lib/membership"
+import { familyMemberIds, isOwner } from "@/lib/membership"
 import { listActivities, secretFeeds, stream } from "@/lib/stream-server"
-import { slugify, type Deal } from "@/lib/types"
+import type { Deal } from "@/lib/types"
 
 type Action = "claim" | "unclaim" | "purchase" | "unpurchase" | "share" | "dismiss"
 
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
           type: "purchase",
           feeds: [purchaseFeed],
           user_id: userId,
-          text: `${userId} bought ${deal.title} for ${deal.recipient_name}`,
+          text: `${me.username} bought ${deal.title} for ${deal.recipient_name}`,
           custom: { ...deal, status: "purchased", purchased_by: userId, price_paid: pricePaid, deal_activity_id: activityId },
         })
         break
@@ -101,18 +101,20 @@ export async function POST(req: Request) {
         break
       }
       case "share": {
-        if (!b.shareTo) return NextResponse.json({ error: "shareTo required" }, { status: 400 })
-        const to = slugify(b.shareTo)
-        if (isHiddenFrom(hiddenFrom, to)) {
-          return NextResponse.json({ error: `This gift is a secret from ${b.shareTo}, so it can't be shared with them.` }, { status: 403 })
+        // Only to someone in this family, and never to a person the gift is a secret from.
+        const to = String(b.shareTo ?? "")
+        if (!to || to === userId || !familyMemberIds(listId).includes(to)) {
+          return NextResponse.json({ error: "Pick someone in your family to share with." }, { status: 400 })
         }
-        await c.upsertUsers([{ id: to, name: b.shareTo, role: "user" }])
+        if (isHiddenFrom(hiddenFrom, to)) {
+          return NextResponse.json({ error: "This gift is a secret from them, so it can't be shared with them." }, { status: 403 })
+        }
         await c.feeds.feed("shared", to).getOrCreate({ user_id: to, data: { visibility: "private" } })
         await c.feeds.addActivity({
           type: "share",
           feeds: [`shared:${to}`],
           user_id: userId,
-          text: b.note || `${userId} thinks you might want to grab this for ${deal.recipient_name}`,
+          text: b.note || `${me.username} thinks you might want to grab this for ${deal.recipient_name}`,
           custom: { ...deal, list_id: listId, deal_activity_id: activityId, shared_by: userId },
         })
         break

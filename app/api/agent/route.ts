@@ -1,3 +1,4 @@
+import { SAMPLE_LIST } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { currentUser } from "@/lib/auth"
 import { PERSONALITIES, publicAgent, recordFreeSpend, recordHouseSpend, refundFreeCheck, takeCredential } from "@/lib/agent-config"
@@ -15,6 +16,8 @@ export async function POST(req: Request) {
   if (!me) return NextResponse.json({ error: "Please sign in." }, { status: 401 })
   const { listId, recipientId } = (await req.json()) as { listId?: string; recipientId?: string }
   if (!listId || !recipientId) return NextResponse.json({ error: "listId, recipientId required" }, { status: 400 })
+  // The sample family never runs the real agent (its "Ask Jingle" is pretend, in the browser only).
+  if (listId === SAMPLE_LIST) return NextResponse.json({ error: "The sample family doesn't run the real agent." }, { status: 403 })
   if (!isOwner(listId, me.id)) return NextResponse.json({ error: "Only the family owner can run deal checks" }, { status: 403 })
 
   const r = (await getRecipients(listId)).find((x) => x.id === recipientId)

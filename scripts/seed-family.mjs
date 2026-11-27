@@ -139,7 +139,7 @@ for (const f of dealFiles) {
 for (const [rid, n] of Object.entries(perRecipient)) {
   await c.feeds.addActivity({
     type: "check",
-    feeds: [`checks:${listId}`],
+    feeds: [homeOf[rid] ?? `checks:${listId}`], // a secret person's notes stay in their secret feed
     user_id: listId,
     text: `Checked ${byId[rid].name}: ${n} new deal${n === 1 ? "" : "s"} from the seed data.`,
     custom: { recipient_id: rid, recipient_name: byId[rid].name, added: n, changes: [], checked_at: new Date().toISOString(), source: "seed" },

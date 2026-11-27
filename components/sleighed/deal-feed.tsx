@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import type { ActivityResponse } from "@stream-io/feeds-react-sdk"
 import { AddGiftDialog } from "./add-gift"
+import { pretendFind } from "./sample-finds"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Search01Icon, SparklesIcon } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
@@ -45,7 +46,7 @@ const PRICE_RANGES = [
 ] as const
 
 export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
-  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks, refreshAccess, noteDealsAdded } = useSleighed()
+  const { deals: activities, recipients, session, isOwner, mode, openAddPerson, agent, refreshAgent, openAgentSetup, checks, refreshAccess, noteDealsAdded, addPreviewDeal } = useSleighed()
   const onFreeTier = !!agent && agent.provider === "claude" && !agent.house
   const is_loading = false
   const [person, setPerson] = useState<string>("all")
@@ -59,6 +60,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
   const [running, setRunning] = useState<string | null>(null)
   const [runMsg, setRunMsg] = useState<string | null>(null)
   const [addGiftOpen, setAddGiftOpen] = useState(false)
+  const [pretendTurn, setPretendTurn] = useState(0)
 
   const categories = useMemo(
     () => Array.from(new Set(activities.map((a) => (a.custom as unknown as Deal).category).filter(Boolean))).sort(),
@@ -102,6 +104,8 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
     return [...list].sort((a, b) => {
       const x = a.custom as unknown as Deal
       const y = b.custom as unknown as Deal
+      // Fresh finds (with the New sticker) always go first so you can see what just arrived.
+      if (!!x.is_new !== !!y.is_new) return x.is_new ? -1 : 1
       switch (sort) {
         case "price-asc":
           return price(x) - price(y)
@@ -126,7 +130,23 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
     [activities, recipients]
   )
 
+  // Sample family: pretend Jingle. No AI runs and nothing is saved; a made-up find appears with a New sticker.
+  async function runPretendAgent() {
+    const r = person === "all" ? recipients[pretendTurn % recipients.length] : recipients.find((x) => x.id === person)
+    if (!r) return
+    setRunMsg(null)
+    setRunning(r.name)
+    await new Promise((s) => setTimeout(s, 1800))
+    const taken = activities.map((a) => (a.custom as unknown as Deal).title)
+    const deal = pretendFind(r, taken)
+    addPreviewDeal(deal)
+    setPretendTurn((t) => t + 1)
+    setRunning(null)
+    setRunMsg(`Done! ${agent?.name ?? "Jingle"} found 1 new deal for ${r.name}. (Pretend: the sample family doesn't use the real agent.)`)
+  }
+
   async function runAgent() {
+    if (session.readOnly) return runPretendAgent()
     // Whoever was checked longest ago goes first (the free weekly check only covers a few people).
     const lastChecked = (id: string) =>
       Math.max(0, ...checks.filter((c) => (c.custom as { recipient_id?: string })?.recipient_id === id).map((c) => new Date(c.created_at).getTime()))
@@ -218,14 +238,24 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
             <Button
               size="sm"
               className="flex-1 sm:flex-none"
-              disabled={!isOwner || !!running}
+              disabled={(!isOwner && !session.readOnly) || !!running}
               onClick={runAgent}
-              title={!isOwner ? "Only the list owner can run deal checks" : person === "all" ? "Check deals for everyone" : "Check deals for this person"}
+              title={
+                session.readOnly
+                  ? "Pretend check: the sample family never runs the real agent"
+                  : !isOwner
+                    ? "Only the list owner can run deal checks"
+                    : person === "all"
+                      ? "Check deals for everyone"
+                      : "Check deals for this person"
+              }
             >
               <HugeiconsIcon icon={SparklesIcon} data-icon="inline-start" />
               {running
                 ? `${agent?.name ?? "Agent"} is checking ${running}…`
-                : onFreeTier
+                : session.readOnly
+                  ? `Ask ${agent?.name ?? "Jingle"} (pretend)`
+                  : onFreeTier
                   ? `Ask ${agent?.name ?? "your agent"} (free weekly check)`
                   : `Ask ${agent?.name ?? "your agent"} to check deals`}
             </Button>
@@ -235,7 +265,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         {runMsg && (
           <div className="mb-3 flex flex-col gap-0.5 text-sm">
             <p className="text-evergreen">{runMsg}</p>
-            {!running && (
+            {!running && !session.readOnly && (
               <p className="text-xs text-muted-foreground">
                 Just asked {agent?.name ?? "your agent"} and not seeing anything new?{" "}
                 <button type="button" className="font-semibold text-primary underline" onClick={() => window.location.reload()}>
@@ -246,7 +276,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
           </div>
         )}
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {isOwner && (
+          {(isOwner || session.readOnly) && (
             <button
               onClick={openAddPerson}
               className="flex h-16 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-dashed border-primary/50 px-4 font-heading text-sm font-semibold whitespace-nowrap text-primary transition-all hover:border-primary hover:bg-primary/5"

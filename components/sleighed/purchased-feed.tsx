@@ -3,10 +3,13 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { dealLink, type Deal } from "@/lib/types"
 import { money } from "./brand"
+import { useSecretLabel } from "./wizard"
 import { useSleighed } from "./sleighed-app"
 
 export function PurchasedFeed() {
-  const { purchases: activities, members } = useSleighed()
+  const { purchases: activities, members, recipients } = useSleighed()
+  const secretLabel = useSecretLabel()
+  const hiddenFrom = (rid: string) => (recipients.find((r) => r.id === rid)?.hidden_from ?? []).map(secretLabel)
   const total = activities.reduce((s, a) => s + ((a.custom as unknown as Deal).price_paid ?? 0), 0)
 
   if (activities.length === 0) {
@@ -30,7 +33,14 @@ export function PurchasedFeed() {
               <CardContent className="flex items-start gap-3">
                 <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-evergreen text-xl">✅</div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold uppercase tracking-wide text-evergreen">For {d.recipient_name}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wide text-evergreen">
+                    For {d.recipient_name}
+                    {hiddenFrom(d.recipient_id).length > 0 && (
+                      <span className="rounded-full bg-evergreen px-2 py-0.5 font-semibold normal-case tracking-normal text-white">
+                        🤫 hidden from {hiddenFrom(d.recipient_id).join(", ")}
+                      </span>
+                    )}
+                  </div>
                   <a href={dealLink(d).href} target="_blank" rel="noreferrer" className="font-heading font-semibold leading-tight hover:underline">
                     {d.title}
                   </a>

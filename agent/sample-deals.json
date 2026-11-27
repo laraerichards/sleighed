@@ -295,5 +295,29 @@
     "lowest_recent_price": null,
     "added_by": "you",
     "added_by_name": "You"
+  },
+  {
+    "recipient_id": "sister",
+    "title": "Silk pillowcase in her favorite color",
+    "retailer": "Any store",
+    "url": "https://www.google.com/search?tbm=shop&q=silk%20pillowcase",
+    "image_url": null,
+    "category": "Added by family",
+    "price": null,
+    "original_price": null,
+    "discount_pct": null,
+    "price_evidence": "manual",
+    "evidence_note": "",
+    "evidence_url": null,
+    "coupon": null,
+    "delivery": "",
+    "arrives_by_christmas": "unknown",
+    "why": "Good for her skin and hair, and she'd never buy it for herself. Check her favorite color first.",
+    "gift_score": 0,
+    "safety_note": null,
+    "typical_price": null,
+    "lowest_recent_price": null,
+    "added_by": "mom",
+    "added_by_name": "Mom"
   }
 ]
