@@ -132,6 +132,7 @@ export function SleighedApp({
   const [chatClient, setChatClient] = useState<StreamChat | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [manageOpen, setManageOpen] = useState(false)
+  const [agentOpen, setAgentOpen] = useState(false)
   const [pending, setPending] = useState<{ id: string; name: string; invited_by: string | null }[]>([])
 
   // Invitations by username wait here until you say yes or no.
@@ -258,6 +259,7 @@ export function SleighedApp({
               onSignOut={onSignOut}
               onStartFamily={onStartFamily}
               onManage={session.readOnly ? undefined : () => setManageOpen(true)}
+              onAgent={session.isOwner && !session.readOnly ? () => setAgentOpen(true) : undefined}
             />
           </div>
         </div>
@@ -324,6 +326,8 @@ export function SleighedApp({
               onCreateAccount={onCreateAccount}
               manageOpen={manageOpen}
               setManageOpen={setManageOpen}
+              agentOpen={agentOpen}
+              setAgentOpen={setAgentOpen}
               session={session}
               feeds={feeds}
               feedsClient={client}
@@ -387,6 +391,8 @@ function AppBody({
   onCreateAccount,
   manageOpen,
   setManageOpen,
+  agentOpen,
+  setAgentOpen,
   session,
   feeds,
   feedsClient,
@@ -398,6 +404,8 @@ function AppBody({
   onCreateAccount: () => void
   manageOpen: boolean
   setManageOpen: (o: boolean) => void
+  agentOpen: boolean
+  setAgentOpen: (o: boolean) => void
   session: Session
   feeds: Feeds
   feedsClient: FeedsClient
@@ -485,7 +493,6 @@ function AppBody({
   const [addOpen, setAddOpen] = useState(false)
   const [editPerson, setEditPerson] = useState<Recipient | null>(null)
   const [agent, setAgent] = useState<AgentInfo | null>(null)
-  const [agentOpen, setAgentOpen] = useState(false)
   const refreshAgent = useCallback(async () => {
     const res = await fetch(`/api/agent/config?listId=${encodeURIComponent(session.listId)}`)
     if (res.ok) setAgent((await res.json()).agent)

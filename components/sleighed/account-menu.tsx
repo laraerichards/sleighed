@@ -34,6 +34,7 @@ export function AccountMenu({
   onSignOut,
   onStartFamily,
   onManage,
+  onAgent,
 }: {
   account: Account
   currentList: string
@@ -42,6 +43,8 @@ export function AccountMenu({
   onSignOut: () => void
   onStartFamily: () => void
   onManage?: () => void
+  /** Family owners: open the agent setup (Sleighed's agent, your computer, or online). */
+  onAgent?: () => void
 }) {
   const [lists, setLists] = useState<ListRef[]>([])
   const [avatarOpen, setAvatarOpen] = useState(false)
@@ -87,6 +90,7 @@ export function AccountMenu({
               <DropdownMenuItem onClick={onManage} className="font-semibold text-primary">
                 👪 Manage family &amp; invite
               </DropdownMenuItem>
+              {onAgent && <DropdownMenuItem onClick={onAgent}>🤖 Bring your own agent</DropdownMenuItem>}
             </>
           )}
           <DropdownMenuSeparator />
