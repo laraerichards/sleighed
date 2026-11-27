@@ -31,6 +31,11 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
   const d = activity.custom as unknown as Deal
   const nameOf = (id?: string | null) => (id ? (id === session.userId ? "you" : (members.find((m) => m.id === id)?.name ?? id)) : "")
   const manual = d.price_evidence === "manual"
+  // "Better deal" sticker for two weeks after a re-check found it cheaper.
+  const betterDeal =
+    d.better_deal && d.price != null && d.price < d.better_deal.was && Date.now() - new Date(d.better_deal.on).getTime() < 14 * 86400_000
+      ? d.better_deal
+      : null
   const secretFrom = (recipients.find((r) => r.id === d.recipient_id)?.hidden_from ?? []).map(secretLabel)
   const addedBy = d as Deal & { added_by?: string; added_by_name?: string }
   const g = grinchIndex(d)
@@ -67,6 +72,11 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {d.is_new && <Badge className="bg-gold font-heading text-accent-foreground">✨ New</Badge>}
+          {betterDeal && (
+            <Badge className="bg-evergreen font-heading text-white" title={`Found cheaper on ${betterDeal.on}`}>
+              💸 Better deal · was {money(betterDeal.was)}
+            </Badge>
+          )}
           <Badge className="bg-primary/10 font-heading text-primary">{d.recipient_name}</Badge>
           {secretFrom.length > 0 && (
             <Badge className="bg-evergreen text-white" title="This gift, its chat and its purchase are hidden from them">

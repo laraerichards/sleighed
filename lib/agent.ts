@@ -4,7 +4,7 @@ import type { ActivityResponse } from "@stream-io/node-sdk"
 import { z } from "zod"
 import { addCheck, addDeal, listAll, stream } from "./stream-server"
 import { AGENT_API_VERSION, callAgent } from "./agent-webhook"
-import { giftSearchUrl, isWebLink, type Deal, type Recipient } from "./types"
+import { giftSearchUrl, isWebLink, mergeStores, sameGift, type Deal, type Recipient } from "./types"
 
 // Research runs on Sonnet for everyone (about half Opus's price per token). Most of a check's cost is
 // web pages read into context, so searches, page reads and page length are capped too.
@@ -46,7 +46,8 @@ NEVER invent prices, original prices, discount percentages, coupon codes, availa
 
 Personalization: avoid generic gifts anyone could get. If the recipient is experienced in a hobby, skip things they likely own.
 Quality and safety: reputable retailers only, no counterfeit-risk collectibles, verify age grading for children's items, check production + shipping time for personalized items, and location/expiry/gift-certificate availability for experiences.
-Rank by overall gift value, not discount alone. Report only genuinely worthwhile finds. Never purchase anything.`
+Rank by overall gift value, not discount alone. Report only genuinely worthwhile finds. Never purchase anything.
+One gift per finding: if two ideas both fit (say, an ABBA tribute show and a Western dinner show), report them as two separate findings, each with its own store, price and link.`
 
 export const CATEGORY_LIST =
   "Tools & Gadgets, Experiences, Personalized, Food & Drink, Fashion & Accessories, Fitness, Home & Kitchen, Toys & Games, Books, Art Supplies, Jewelry, Travel, Gift Card"
@@ -308,7 +309,7 @@ async function researchOnce(input: ResearchInput, persona: AgentPersona, budget 
       role: "user",
       content: `${profile(input.recipient, input.location)}
 
-${existingLines ? `Already on the list (re-check current price for these and report changes):\n${existingLines}\n` : ""}
+${existingLines ? `Already on the list (re-check current price for these and report changes; if you find one of these at another store, report it under the same product name, don't present it as a new idea):\n${existingLines}\n` : ""}
 Find the 4-6 best gift candidates live right now, each with a direct purchase link, current price and price evidence. For each, name up to 3 stores selling it with their price and link (cheapest first). Write a concise research report.`,
     },
   ]
@@ -349,7 +350,7 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
     messages: [
       {
         role: "user",
-        content: `Convert this gift research report into JSON. Copy facts exactly; use null for anything the report did not confirm. Do not add products that are not in the report. gift_score is 1-10 overall gift value. Write "summary" as ${persona.name}, the family's deal elf, in one or two sentences that are ${persona.voice}; keep every fact accurate. typical_price / lowest_recent_price only when the report cites a price-history source. where_to_buy: up to 3 stores from the report, cheapest first, each with price and url only if the report gave them and a note of 4 words or fewer (e.g. "out of stock", "sale ends Sunday"); empty array if none. evidence_note: 2-4 short points, each on its own line starting with "- ", each under 15 words; do not repeat the where_to_buy prices. coupon: code first, then the terms in under 12 words. Category must be one of: ${CATEGORY_LIST}.\n\n${report}`,
+        content: `Convert this gift research report into JSON. Copy facts exactly; use null for anything the report did not confirm. Do not add products that are not in the report. Each deal is exactly ONE product or experience: if the report offers alternatives ("A or B"), make a separate deal for each. title: the product's own name, short (under 10 words), with no "Experience gift:"-style labels and no recipient names. retailer: one store or venue name, not a list or a note. gift_score is 1-10 overall gift value. Write "summary" as ${persona.name}, the family's deal elf, in one or two sentences that are ${persona.voice}; keep every fact accurate. typical_price / lowest_recent_price only when the report cites a price-history source. where_to_buy: up to 3 stores from the report, cheapest first, each with price and url only if the report gave them and a note of 4 words or fewer (e.g. "out of stock", "sale ends Sunday"); empty array if none. evidence_note: 2-4 short points, each on its own line starting with "- ", each under 15 words; do not repeat the where_to_buy prices. coupon: code first, then the terms in under 12 words. Category must be one of: ${CATEGORY_LIST}.\n\n${report}`,
       },
     ],
   })
@@ -405,26 +406,41 @@ async function publish(
   for (const found of result.deals) {
     // No working link? Point at a shopping search for it instead of leaving a dead button.
     const d = isWebLink(found.url) ? found : { ...found, url: giftSearchUrl(found.title, { category: found.category, names: [r.name] }) }
-    const match = existing.find((a) => (a.custom as unknown as Deal).url === d.url)
+    // Same link, or the same gift found again (maybe at another store): update that card, don't add a twin.
+    const pool = [...existing, ...newDeals]
+    const match =
+      pool.find((a) => (a.custom as unknown as Deal).url === d.url) ?? pool.find((a) => sameGift((a.custom as unknown as Deal).title, d.title))
     if (match) {
       const prev = match.custom as unknown as Deal
-      if (d.price != null && prev.price != null && d.price !== prev.price) {
-        changes.push(`${d.title}: $${prev.price} → $${d.price}`)
-        await c.feeds.updateActivityPartial({
-          id: match.id,
-          user_id: listId,
-          set: {
-            "custom.price": d.price,
-            "custom.original_price": d.original_price,
-            "custom.discount_pct": d.discount_pct,
-            "custom.price_evidence": d.price_evidence,
-            "custom.evidence_note": d.evidence_note,
-            "custom.typical_price": d.typical_price,
-            "custom.lowest_recent_price": d.lowest_recent_price,
-            "custom.where_to_buy": d.where_to_buy ?? [],
-            "custom.checked_at": today,
-          },
+      if (prev.status === "purchased") continue // already bought: leave it alone
+      const realLink = (u: string | null | undefined) => (isWebLink(u) && !u.startsWith("https://www.google.com/search?") ? u : null)
+      const stores = mergeStores(prev.where_to_buy, d.where_to_buy, [
+        { store: prev.retailer, price: prev.price, url: realLink(prev.url), note: null },
+        { store: d.retailer, price: d.price, url: realLink(d.url), note: null },
+      ])
+      const set: Record<string, unknown> = {}
+      if (JSON.stringify(stores) !== JSON.stringify(prev.where_to_buy ?? [])) set["custom.where_to_buy"] = stores
+      const cheaper = d.price != null && (prev.price == null || d.price < prev.price)
+      const repriced = d.url === prev.url && d.price != null && d.price !== prev.price
+      if (cheaper || repriced) {
+        changes.push(`${prev.title}: ${prev.price != null ? `$${prev.price}` : "no price"} → $${d.price}${d.retailer !== prev.retailer ? ` at ${d.retailer}` : ""}`)
+        Object.assign(set, {
+          "custom.price": d.price,
+          "custom.original_price": d.original_price,
+          "custom.discount_pct": d.discount_pct,
+          "custom.price_evidence": d.price_evidence,
+          "custom.evidence_note": d.evidence_note,
+          "custom.typical_price": d.typical_price,
+          "custom.lowest_recent_price": d.lowest_recent_price,
+          "custom.retailer": d.retailer,
+          "custom.url": d.url,
+          // A lower price than before gets a "Better deal" sticker on the card.
+          "custom.better_deal": cheaper && prev.price != null ? { was: prev.price, on: today } : null,
         })
+      }
+      if (Object.keys(set).length) {
+        set["custom.checked_at"] = today
+        await c.feeds.updateActivityPartial({ id: match.id, user_id: listId, set })
       }
       continue
     }

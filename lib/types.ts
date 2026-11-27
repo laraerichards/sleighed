@@ -99,6 +99,8 @@ export interface Deal {
   where_to_buy?: { store: string; price: number | null; url: string | null; note: string | null }[] | null
   /** Just found (sample family's pretend Jingle, or gifts added in this tab): shows a "New" sticker. */
   is_new?: boolean
+  /** Set when a re-check found it cheaper than before: shows a "Better deal" sticker. */
+  better_deal?: { was: number; on: string } | null
   status: DealStatus
   claimed_by?: string | null
   purchased_by?: string | null
@@ -292,4 +294,40 @@ export function inferTrackMode(people: Pick<Recipient, "budget" | "gift_target" 
   const budgets = people.some((r) => Number(r.budget) > 0)
   const gifts = people.some((r) => Number(r.gift_target) > 0)
   return budgets && gifts ? "both" : gifts ? "count" : "budget"
+}
+
+const FILLER = new Set(["the", "a", "an", "and", "with", "for", "of", "in", "set", "kit", "pack", "gift", "new", "edition", "by"])
+const giftWords = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w && !FILLER.has(w))
+
+/** Same gift, even if found at another store or worded a little differently? */
+export function sameGift(a: string, b: string) {
+  const x = giftWords(a)
+  const y = giftWords(b)
+  if (!x.length || !y.length) return false
+  // A model number (like LEGO 10473) settles it either way.
+  const nx = x.filter((w) => /\d{4,}/.test(w))
+  const ny = y.filter((w) => /\d{4,}/.test(w))
+  if (nx.length && ny.length) return nx.some((n) => ny.includes(n))
+  const sx = new Set(x)
+  const sy = new Set(y)
+  const shared = [...sx].filter((w) => sy.has(w)).length
+  return shared / Math.min(sx.size, sy.size) >= 0.8 && shared >= 2
+}
+
+type Store = { store: string; price: number | null; url: string | null; note: string | null }
+/** Combine store lists (one entry per store, cheapest first, at most 3). */
+export function mergeStores(...lists: (Store[] | null | undefined)[]): Store[] {
+  const byStore = new Map<string, Store>()
+  for (const s of lists.flat()) {
+    if (!s?.store) continue
+    const k = s.store.toLowerCase().trim()
+    const prev = byStore.get(k)
+    if (!prev || (s.price != null && (prev.price == null || s.price < prev.price))) byStore.set(k, { ...prev, ...s })
+  }
+  return [...byStore.values()].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity)).slice(0, 3)
 }
