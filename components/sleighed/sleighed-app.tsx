@@ -74,6 +74,8 @@ interface Ctx {
   agent: AgentInfo | null
   refreshAgent: () => Promise<void>
   openAgentSetup: () => void
+  /** Sample family only: send the visitor to make their own account. */
+  createAccount: () => void
 }
 
 const SleighedCtx = createContext<Ctx | null>(null)
@@ -535,6 +537,7 @@ function AppBody({
     agent,
     refreshAgent,
     openAgentSetup: () => setAgentOpen(true),
+    createAccount: onCreateAccount,
   }
 
   return (

@@ -12,7 +12,9 @@ import { post, useSleighed } from "./sleighed-app"
 
 /** "+ Add a gift": an idea the deal finder didn't find, or something already bought elsewhere. */
 export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boolean; onOpenChange: (o: boolean) => void; defaultPerson?: string }) {
-  const { session, recipients, noteDealsAdded, refreshAccess } = useSleighed()
+  const { session, recipients, noteDealsAdded, refreshAccess, createAccount } = useSleighed()
+  // The sample family is look-only: the form works as a preview, and saving invites you to sign up.
+  const preview = session.readOnly
   const [person, setPerson] = useState("")
   const [title, setTitle] = useState("")
   const [store, setStore] = useState("")
@@ -39,6 +41,11 @@ export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boo
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    if (preview) {
+      onOpenChange(false)
+      createAccount()
+      return
+    }
     setBusy(true)
     setErr(null)
     try {
@@ -105,9 +112,14 @@ export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boo
           </label>
           {who?.hidden_from?.length ? <p className="text-xs text-muted-foreground">🤫 {who.name} is a secret person, so this gift stays secret too.</p> : null}
           {err && <p className="text-sm text-destructive">{err}</p>}
+          {preview && (
+            <p className="rounded-xl border-2 border-dashed px-3 py-2 text-center text-xs text-muted-foreground">
+              This is the sample family, so nothing gets saved. Make your own family to add gifts for real.
+            </p>
+          )}
           <DialogFooter>
-            <Button type="submit" disabled={busy || !person || title.trim().length < 2} className="font-heading">
-              {busy ? "Adding…" : purchased ? "Add to Purchased 🎉" : "Add gift idea 🎄"}
+            <Button type="submit" disabled={busy || (!preview && (!person || title.trim().length < 2))} className="font-heading">
+              {preview ? "Make my own family 🎄" : busy ? "Adding…" : purchased ? "Add to Purchased 🎉" : "Add gift idea 🎄"}
             </Button>
           </DialogFooter>
         </form>

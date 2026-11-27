@@ -209,7 +209,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
             </span>
           </div>
           <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
-          {!session.readOnly && (
+          {(
             <Button size="sm" variant="outline" onClick={() => setAddGiftOpen(true)} title="Add a gift you found or already bought">
               ＋ Add a gift
             </Button>
