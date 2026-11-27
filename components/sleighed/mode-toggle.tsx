@@ -27,7 +27,7 @@ export function ModeToggle({ size = "sm" }: { size?: "sm" | "md" }) {
       {(
         [
           ["budget", "💰 Budget"],
-          ["count", "🎁 # of gifts"],
+          ["count", "🎁 # of Gifts"],
           ["both", "Both"],
         ] as const
       ).map(([id, label]) => (
