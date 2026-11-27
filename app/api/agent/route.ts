@@ -2,7 +2,7 @@ import { SAMPLE_LIST } from "@/lib/guard"
 import { NextResponse } from "next/server"
 import { currentUser } from "@/lib/auth"
 import { PERSONALITIES, publicAgent, recordFreeSpend, recordHouseSpend, refundFreeCheck, takeCredential } from "@/lib/agent-config"
-import { checkRecipient, type AgentPersona } from "@/lib/agent"
+import { SearchBusyError, checkRecipient, type AgentPersona } from "@/lib/agent"
 import { AgentCallError } from "@/lib/agent-webhook"
 import { familyById, isOwner } from "@/lib/membership"
 import { getRecipients } from "@/lib/stream-server"
@@ -54,6 +54,9 @@ export async function POST(req: Request) {
   } catch (e) {
     if (cred.kind === "sleighed" && cred.source === "free") refundFreeCheck(listId)
     if (e instanceof AgentCallError) return NextResponse.json({ error: e.message, needsKey: true }, { status: 502 })
+    if (e instanceof SearchBusyError) {
+      return NextResponse.json({ error: `Search is busy right now, so ${agent.name} couldn't check ${r.name}.`, searchBusy: true }, { status: 503 })
+    }
     console.error(e)
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })
   }

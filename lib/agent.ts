@@ -269,8 +269,35 @@ export async function importAgentReply(listId: string, r: Recipient, persona: Ag
 }
 export class AgentReplyError extends Error {}
 
-/** Built-in agent: Claude with live web search, then a structured-output pass. */
+/** Anthropic's web search turned the agent away (rate limit or outage), so it couldn't look anything up. */
+export class SearchBusyError extends Error {}
+
+/** Did every web search in this research fail because search was busy? */
+function searchWasBusy(content: Anthropic.Beta.BetaContentBlock[]) {
+  let ok = 0
+  let busy = 0
+  for (const b of content) {
+    if (b.type !== "web_search_tool_result") continue
+    const c = b.content
+    if (Array.isArray(c)) ok++
+    else if (c.error_code === "too_many_requests" || c.error_code === "unavailable") busy++
+  }
+  return busy > 0 && ok === 0
+}
+
+/** Built-in agent. If search is busy, wait a bit and try once more before giving up. */
 async function researchWithClaude(input: ResearchInput, persona: AgentPersona, budget = false): Promise<ResearchResult> {
+  try {
+    return await researchOnce(input, persona, budget)
+  } catch (e) {
+    if (!(e instanceof SearchBusyError)) throw e
+    await new Promise((s) => setTimeout(s, 20_000))
+    return researchOnce(input, persona, budget)
+  }
+}
+
+/** Claude with live web search, then a structured-output pass. */
+async function researchOnce(input: ResearchInput, persona: AgentPersona, budget = false): Promise<ResearchResult> {
   const anthropic = new Anthropic() // the app owner's key (ANTHROPIC_API_KEY)
   const model = budget ? FREE_MODEL : MODEL
   const limits = budget ? LIMITS.free : LIMITS.house
@@ -307,6 +334,8 @@ Find the 4-6 best gift candidates live right now, each with a direct purchase li
     messages.push({ role: "assistant", content: research.content })
   }
   if (!research || research.stop_reason === "refusal") throw new Error(`Research declined for ${input.recipient.name}`)
+  // Don't report "0 new deals" when search simply wasn't available; say it's busy instead.
+  if (searchWasBusy(research.content)) throw new SearchBusyError("Search is busy right now.")
   const report = research.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
     .map((b) => b.text)

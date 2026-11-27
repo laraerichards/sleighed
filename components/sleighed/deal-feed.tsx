@@ -168,15 +168,36 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
         }
         continue
       }
-      const res = await fetch("/api/agent", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ listId: session.listId, recipientId: r.id }),
-      })
-      const d = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        setRunMsg(d.error ?? "The agent hit a snag.")
-        if (d.needsKey) openAgentSetup()
+      const check = async () => {
+        try {
+          const res = await fetch("/api/agent", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ listId: session.listId, recipientId: r.id }),
+          })
+          return { ok: res.ok, d: await res.json().catch(() => null) }
+        } catch {
+          return { ok: false, d: null } // the connection dropped before an answer came back
+        }
+      }
+      let { ok, d } = await check()
+      // Search busy: say so, wait, and try this person once more.
+      if (!ok && d?.searchBusy) {
+        setRunMsg(`Search is busy. Trying ${r.name} again in 30 seconds…`)
+        await new Promise((s) => setTimeout(s, 30_000))
+        ;({ ok, d } = await check())
+        if (!ok && d?.searchBusy) {
+          setRunMsg(`Search is still busy, so ${agent?.name ?? "Jingle"} couldn't check ${r.name}. Try again in a few minutes.`)
+          break
+        }
+        setRunMsg(null)
+      }
+      if (!ok) {
+        // No answer at all means the check was cut off (for example while the app was updating).
+        setRunMsg(
+          d?.error ?? `The check for ${r.name} was cut off before it finished. This can happen while the app is updating. Try ${r.name} again.`
+        )
+        if (d?.needsKey) openAgentSetup()
         break
       }
       added += d.added ?? 0
