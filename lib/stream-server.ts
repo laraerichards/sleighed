@@ -1,7 +1,7 @@
 import "server-only"
 import { randomBytes } from "node:crypto"
 import { StreamClient, type ActivityResponse } from "@stream-io/node-sdk"
-import type { Deal, Recipient } from "./types"
+import { normalizeRecipient, type Deal, type Recipient } from "./types"
 import { familyMemberIds } from "./membership"
 
 let _client: StreamClient | null = null
@@ -175,7 +175,7 @@ export async function listAll(listId: string, kind: "recipient" | "deal" | "purc
 }
 
 export async function getRecipients(listId: string): Promise<Recipient[]> {
-  return (await listAll(listId, "recipient")).map(({ activity }) => activity.custom as unknown as Recipient)
+  return (await listAll(listId, "recipient")).map(({ activity }) => normalizeRecipient(activity.custom))
 }
 
 /** Which feed holds things for this recipient: their secret feed if they have one, else the list feed. */

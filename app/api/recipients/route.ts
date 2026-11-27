@@ -3,7 +3,7 @@ import { currentUser } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { isOwner } from "@/lib/membership"
 import { ensureList, listAll, stream, syncSecretRecipient } from "@/lib/stream-server"
-import { slugify, type Recipient } from "@/lib/types"
+import { normalizeRecipient, slugify, type Recipient } from "@/lib/types"
 
 /**
  * POST { listId, userId, recipients: Recipient[] } — upserts people on the list (owner only).
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
             .filter((id) => id && id !== listId && id !== userId)
         )
       )
-      const rec: Recipient = { ...raw, id: raw.id || slugify(raw.name), hidden_from: hidden }
+      const rec: Recipient = { ...normalizeRecipient(raw), id: raw.id || slugify(raw.name), hidden_from: hidden }
       const prev = existing.find((e) => (e.activity.custom as { id?: string })?.id === rec.id)
       const wasSecret = prev?.feed.startsWith("secret:") ?? false
       const isSecret = hidden.length > 0

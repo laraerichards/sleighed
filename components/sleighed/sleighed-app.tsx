@@ -13,7 +13,7 @@ import { StreamChat } from "stream-chat"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { Deal, Recipient, TrackMode } from "@/lib/types"
+import { normalizeRecipient, type Deal, type Recipient, type TrackMode } from "@/lib/types"
 import { Logo, Wordmark } from "./brand"
 import type { Account, Session } from "./login-screen"
 import { AccountMenu } from "./account-menu"
@@ -416,7 +416,7 @@ function AppBody({
     () =>
       [...ofType(recipientActivities, "recipient"), ...ofType(secretAll, "recipient")]
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-        .map((a) => a.custom as unknown as Recipient)
+        .map((a) => normalizeRecipient(a.custom))
         .filter((r) => r?.id),
     [recipientActivities, secretAll]
   )

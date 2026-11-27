@@ -202,3 +202,15 @@ export function slugify(s: string) {
     .replace(/^-|-$/g, "")
     .slice(0, 40)
 }
+
+/** Stream stores empty lists as null, so fill in the array fields a Recipient must always have. */
+export function normalizeRecipient(raw: unknown): Recipient {
+  const r = (raw ?? {}) as Partial<Recipient>
+  return {
+    ...(r as Recipient),
+    name: r.name ?? "",
+    interests: r.interests ?? "",
+    stores: Array.isArray(r.stores) ? r.stores : [],
+    hidden_from: Array.isArray(r.hidden_from) ? r.hidden_from : [],
+  }
+}
