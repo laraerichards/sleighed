@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
 import { ModeToggle } from "./mode-toggle"
+import { nextSamplePerson, pretendFind } from "./sample-finds"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const STEPS = ["Who's on your list?", "What are they into?", "Where should we look?", "Check it twice"] as const
@@ -32,11 +33,13 @@ const blank = (): Recipient => ({
 /** addMode: walk through the wizard for one new person only (from the "+ Add person" button). */
 export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; addMode?: boolean; edit?: Recipient }) {
   const single = addMode || !!edit
-  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved, addPreviewPeople } = useSleighed()
+  const { recipients, session, isOwner, mode, refreshAccess, notePeopleSaved, addPreviewPeople, addPreviewDeal } = useSleighed()
   // Sample family: visitors can try the wizard; the person stays in this tab only.
   const preview = session.readOnly
   const [step, setStep] = useState(0)
-  const [people, setPeople] = useState<Recipient[]>(() => (edit ? [edit] : !addMode && recipients.length ? recipients : [blank()]))
+  const [people, setPeople] = useState<Recipient[]>(() =>
+    edit ? [edit] : session.readOnly && addMode ? [nextSamplePerson(recipients)] : !addMode && recipients.length ? recipients : [blank()]
+  )
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -73,7 +76,16 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
     try {
       const saved = valid.map((p) => ({ ...p, id: p.id || uniqueId(p.name), budget: Number(p.budget) || 0 }))
       if (preview) {
+        // Sample family: the person and a couple of sample gifts live in this tab only.
         addPreviewPeople(saved)
+        for (const r of saved) {
+          const taken: string[] = []
+          for (let i = 0; i < 2; i++) {
+            const deal = pretendFind(r, taken)
+            taken.push(deal.title)
+            addPreviewDeal(deal)
+          }
+        }
         onDone()
         return
       }

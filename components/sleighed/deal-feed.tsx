@@ -142,7 +142,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
     addPreviewDeal(deal)
     setPretendTurn((t) => t + 1)
     setRunning(null)
-    setRunMsg(`Done! ${agent?.name ?? "Jingle"} found 1 new deal for ${r.name}. (Pretend: the sample family doesn't use the real agent.)`)
+    setRunMsg(`Done! ${agent?.name ?? "Jingle"} found 1 new deal for ${r.name}.`)
   }
 
   async function runAgent() {
@@ -242,7 +242,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
               onClick={runAgent}
               title={
                 session.readOnly
-                  ? "Pretend check: the sample family never runs the real agent"
+                  ? "Find a deal for this sample family"
                   : !isOwner
                     ? "Only the list owner can run deal checks"
                     : person === "all"
@@ -254,7 +254,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
               {running
                 ? `${agent?.name ?? "Agent"} is checking ${running}…`
                 : session.readOnly
-                  ? `Ask ${agent?.name ?? "Jingle"} (pretend)`
+                  ? `Ask ${agent?.name ?? "Jingle"}`
                   : onFreeTier
                   ? `Ask ${agent?.name ?? "your agent"} (free weekly check)`
                   : `Ask ${agent?.name ?? "your agent"} to check deals`}

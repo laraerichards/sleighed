@@ -28,15 +28,17 @@ export function AddGiftDialog({ open, onOpenChange, defaultPerson }: { open: boo
 
   useEffect(() => {
     if (!open) return
-    setPerson(defaultPerson && defaultPerson !== "all" ? defaultPerson : "")
-    setTitle("")
-    setStore("")
-    setPrice("")
+    // Sample family: start with example details so visitors can just tap Add.
+    const sample = session.readOnly
+    setPerson(defaultPerson && defaultPerson !== "all" ? defaultPerson : sample ? (recipients.find((r) => r.id === "mom")?.id ?? recipients[0]?.id ?? "") : "")
+    setTitle(sample ? "Fuzzy sherpa slippers" : "")
+    setStore(sample ? "Target" : "")
+    setPrice(sample ? "19" : "")
     setUrl("")
-    setNote("")
+    setNote(sample ? "Always has cold feet in winter" : "")
     setPurchased(false)
     setErr(null)
-  }, [open, defaultPerson])
+  }, [open, defaultPerson]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const who = recipients.find((r) => r.id === person)
 

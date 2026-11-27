@@ -15,7 +15,7 @@ export function SampleChatDialog({ activity, onClose, onCreateAccount }: { activ
     boyfriend: {
       other: "Sister",
       avatar: "mrs-claus",
-      note: "A pretend secret chat: Boyfriend can't see his own gifts, so only you and Sister are in it.",
+      note: "Secret chat: Boyfriend can't see his own gifts, so only you and Sister are in it.",
       lines: [
         { from: "Sister", text: "Ooh, love this idea 😍 Wait, can he see this?", mins: 18 },
         { from: "You", text: "Nope! It's secret 🤫 He can't see his gifts or this chat", mins: 16, reaction: "🙌" },
@@ -26,7 +26,7 @@ export function SampleChatDialog({ activity, onClose, onCreateAccount }: { activ
     dad: {
       other: "Mom",
       avatar: "mrs-claus",
-      note: "A pretend secret chat: Dad can't see his own gifts, so only you and Mom are in it.",
+      note: "Secret chat: Dad can't see his own gifts, so only you and Mom are in it.",
       lines: [
         { from: "Mom", text: "Don't let your dad see this one! He'd want it right now 😂", mins: 70 },
         { from: "You", text: "He can't 🤫 Dad's gifts are hidden from him", mins: 66, reaction: "😂" },
@@ -36,7 +36,7 @@ export function SampleChatDialog({ activity, onClose, onCreateAccount }: { activ
     brother: {
       other: "Boyfriend",
       avatar: "reindeer",
-      note: "A pretend secret chat: Brother's gifts are hidden from Sister, so she can't see this one.",
+      note: "Secret chat: Brother's gifts are hidden from Sister, so she can't see this one.",
       lines: [
         { from: "Boyfriend", text: "Is your sister getting him LEGO too? Don't want doubles", mins: 55 },
         { from: "You", text: "She can't see his list 🤫 I'll tell her to pick something else", mins: 50, reaction: "👍" },
@@ -46,7 +46,7 @@ export function SampleChatDialog({ activity, onClose, onCreateAccount }: { activ
     sister: {
       other: "Mom",
       avatar: "mrs-claus",
-      note: "A pretend secret chat: Sister's gifts are hidden from Brother, so he can't see this one.",
+      note: "Secret chat: Sister's gifts are hidden from Brother, so he can't see this one.",
       lines: [
         { from: "Mom", text: "I added the pillowcase idea. Can your brother see it?", mins: 25 },
         { from: "You", text: "Nope, Sister's gifts are secret from him 🤫", mins: 22, reaction: "🙏" },
@@ -58,7 +58,7 @@ export function SampleChatDialog({ activity, onClose, onCreateAccount }: { activ
   const everyday = {
     other: "Boyfriend",
     avatar: "reindeer",
-    note: "A pretend chat between you and Boyfriend, so you can see how gift chats work.",
+    note: "You and Boyfriend planning a gift together.",
     lines: [
       { from: "Boyfriend", text: `Saw this for ${who} 👀 Too much?`, mins: 42 },
       { from: "You", text: `Honestly perfect. ${who} has been using an old one forever`, mins: 38, reaction: "❤️" },

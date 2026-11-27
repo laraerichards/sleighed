@@ -105,7 +105,7 @@ export function GiftChats() {
     <div className="mx-auto flex max-w-3xl flex-col gap-3">
       {session.readOnly && (
         <p className="rounded-2xl bg-secondary/50 px-4 py-2.5 text-sm text-secondary-foreground">
-          🎅 Pretend activity, so you can see how the inbox works. In your own family, messages about gifts and ideas people send you show up here.
+          🎅 Sample activity, so you can see how the inbox works. In your own family, messages about gifts and ideas people send you show up here.
         </p>
       )}
       {!session.readOnly && isOwner && members.length <= 1 && (
