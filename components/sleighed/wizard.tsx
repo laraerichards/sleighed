@@ -16,6 +16,7 @@ import { ModeToggle } from "./mode-toggle"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 const STEPS = ["Who's on your list?", "What are they into?", "Where should we look?", "Check it twice"] as const
+const STEP_TABS = ["👤 Basics", "💡 Interests", "🛍️ Stores", "✅ Review"] as const
 
 const blank = (): Recipient => ({
   id: "",
@@ -85,9 +86,24 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
       {/* Progress */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between text-sm font-semibold text-muted-foreground">
-          <span>
-            Step {step + 1} of {STEPS.length}
-          </span>
+          {/* Jump straight to any step (handy when editing one thing). */}
+          <nav aria-label="Wizard steps" className="flex flex-wrap gap-1.5">
+            {STEP_TABS.map((label, n) => (
+              <button
+                key={label}
+                type="button"
+                aria-current={n === step ? "step" : undefined}
+                disabled={n > 0 && valid.length === 0}
+                onClick={() => setStep(n)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-40",
+                  n === step ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
           <span className={cn(single && "pr-8")}>
             {single
               ? [tracksBudget(mode) && money(Number(people[0]?.budget) || 0), tracksGifts(mode) && `${giftTarget(people[0] ?? {})} gifts`].filter(Boolean).join(" · ")
@@ -137,13 +153,17 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
                   <Input value={p.occasion ?? ""} placeholder="Christmas" onChange={(e) => update(i, { occasion: e.target.value })} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Budget ($)">
+                  <Field label="Total budget ($)">
                     <Input
                       inputMode="numeric"
                       value={p.budget}
+                      aria-describedby={`budget-hint-${i}`}
                       className={cn(!tracksBudget(mode) && "opacity-60")}
                       onChange={(e) => update(i, { budget: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })}
                     />
+                    <span id={`budget-hint-${i}`} className="text-xs text-muted-foreground">
+                      For all of {p.name.trim() || "their"}{p.name.trim() ? "'s" : ""} gifts combined
+                    </span>
                   </Field>
                   <Field label="# of gifts">
                     <Input
@@ -236,10 +256,19 @@ export function Wizard({ onDone, addMode = false, edit }: { onDone: () => void; 
           Back
         </Button>
         {step < STEPS.length - 1 ? (
-          <Button disabled={valid.length === 0} onClick={() => setStep((s) => s + 1)}>
-            Next
-            <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
-          </Button>
+          <div className="flex gap-2">
+            {/* Editing one person: save from any step, no need to click through the rest. */}
+            {edit && (
+              <Button variant="outline" disabled={busy || valid.length === 0} onClick={save} className="font-heading">
+                <HugeiconsIcon icon={Tick02Icon} data-icon="inline-start" />
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            )}
+            <Button disabled={valid.length === 0} onClick={() => setStep((s) => s + 1)}>
+              Next
+              <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
+            </Button>
+          </div>
         ) : (
           <Button disabled={busy || valid.length === 0} onClick={save} className="font-heading">
             <HugeiconsIcon icon={Tick02Icon} data-icon="inline-start" />
