@@ -1,0 +1,274 @@
+"use client"
+
+import { useState } from "react"
+import type { ActivityResponse } from "@stream-io/feeds-react-sdk"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  CheckmarkCircle02Icon,
+  Comment01Icon,
+  DeliveryTruck01Icon,
+  Link01Icon,
+  Share08Icon,
+  ShoppingCart01Icon,
+  Cancel01Icon,
+} from "@hugeicons/core-free-icons"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { EVIDENCE_LABEL, grinchIndex, type Deal } from "@/lib/types"
+import { GrinchBadge } from "./grinch-badge"
+import { cn } from "@/lib/utils"
+import { money } from "./brand"
+import { post, useSleighed } from "./sleighed-app"
+
+export function DealCard({ activity, readOnly = false }: { activity: ActivityResponse; readOnly?: boolean }) {
+  const { session, isOwner, openChat } = useSleighed()
+  const d = activity.custom as unknown as Deal
+  const g = grinchIndex(d)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [buyOpen, setBuyOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+
+  async function act(action: string, extra: Record<string, unknown> = {}) {
+    setBusy(true)
+    setErr(null)
+    try {
+      await post("/api/deals", { action, listId: session.listId, userId: session.userId, activityId: activity.id, ...extra })
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const claimedByMe = d.claimed_by === session.userId
+  const purchased = d.status === "purchased"
+
+  return (
+    <Card className={cn("overflow-hidden transition-shadow hover:shadow-lg", purchased && "opacity-70")}>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="bg-primary/10 font-heading text-primary">{d.recipient_name}</Badge>
+          <Badge variant="outline">{d.category}</Badge>
+          <GrinchBadge deal={d} />
+          <span className="ml-auto font-heading text-sm text-gold" title="Gift score: relevance first, savings second">
+            {"★".repeat(Math.round(d.gift_score / 2))}
+            <span className="ml-1 text-muted-foreground">{d.gift_score}/10</span>
+          </span>
+        </div>
+
+        <div>
+          <h3 className="font-heading text-lg font-semibold leading-tight">{d.title}</h3>
+          <p className="text-sm text-muted-foreground">{d.retailer}</p>
+        </div>
+
+        <div className="flex items-baseline gap-2">
+          <span className="font-heading text-2xl font-bold text-primary">{money(d.price)}</span>
+          {d.original_price != null && d.original_price !== d.price && (
+            <span className="text-sm text-muted-foreground line-through">{money(d.original_price)}</span>
+          )}
+          {g.advertised != null && g.advertised > 0 && <span className="text-sm font-semibold text-evergreen">{g.advertised}% off advertised</span>}
+        </div>
+
+        <div className="rounded-xl bg-muted/70 p-3 text-xs leading-relaxed">
+          <div className="font-semibold">
+            {EVIDENCE_LABEL[d.price_evidence] ?? d.price_evidence}
+            {g.trueDiscount != null && (
+              <span className={cn("ml-2", g.trueDiscount < 5 ? "text-destructive" : "text-evergreen")}>
+                · {g.trueDiscount > 0 ? `${g.trueDiscount}% below` : `${Math.abs(g.trueDiscount)}% above`} typical {money(d.typical_price)}
+              </span>
+            )}
+          </div>
+          <div className="text-muted-foreground">
+            {d.evidence_note}
+            {d.evidence_url && (
+              <>
+                {" "}
+                <a href={d.evidence_url} target="_blank" rel="noreferrer" className="underline">
+                  source
+                </a>
+              </>
+            )}
+          </div>
+          {d.coupon && <div className="mt-1 font-semibold">Code: {d.coupon}</div>}
+        </div>
+
+        <p className="text-sm">{d.why}</p>
+        {d.safety_note && <p className="text-xs text-muted-foreground">⚠️ {d.safety_note}</p>}
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <HugeiconsIcon icon={DeliveryTruck01Icon} size={14} className="mt-0.5 shrink-0" />
+          <span>
+            {d.delivery}
+            {d.arrives_by_christmas && d.arrives_by_christmas !== "unknown" && ` · By Christmas: ${d.arrives_by_christmas.replace("order_by:", "order by ")}`}
+          </span>
+        </p>
+
+        {(d.claimed_by || purchased) && (
+          <div className="rounded-xl border border-dashed border-evergreen/50 bg-secondary/50 px-3 py-2 text-sm font-semibold text-secondary-foreground">
+            {purchased
+              ? `🎉 Purchased by ${d.purchased_by}${d.price_paid != null ? ` for ${money(d.price_paid)}` : ""}`
+              : `🙋 ${claimedByMe ? "You're" : `${d.claimed_by} is`} getting this one`}
+          </div>
+        )}
+
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button size="sm" render={<a href={d.url} target="_blank" rel="noreferrer" />} nativeButton={false}>
+              <HugeiconsIcon icon={Link01Icon} data-icon="inline-start" />
+              View deal
+            </Button>
+            {!purchased && !d.claimed_by && (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => act("claim")}>
+                🙋 I&apos;ll get this
+              </Button>
+            )}
+            {!purchased && claimedByMe && (
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => act("unclaim")}>
+                Unclaim
+              </Button>
+            )}
+            {!purchased ? (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setBuyOpen(true)}>
+                <HugeiconsIcon icon={ShoppingCart01Icon} data-icon="inline-start" />
+                Mark purchased
+              </Button>
+            ) : (
+              (d.purchased_by === session.userId || isOwner) && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => act("unpurchase")}>
+                  Undo purchase
+                </Button>
+              )
+            )}
+            <Button size="sm" variant="outline" onClick={() => setShareOpen(true)}>
+              <HugeiconsIcon icon={Share08Icon} data-icon="inline-start" />
+              Share
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => openChat(activity)} title="Chat with your family about this gift">
+              <HugeiconsIcon icon={Comment01Icon} data-icon="inline-start" />
+              Chat
+            </Button>
+            {isOwner && !purchased && (
+              <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground" disabled={busy} onClick={() => act("dismiss")} title="Remove from feed">
+                <HugeiconsIcon icon={Cancel01Icon} />
+              </Button>
+            )}
+          </div>
+        )}
+        {err && <p className="text-xs text-destructive">{err}</p>}
+      </CardContent>
+
+      <BuyDialog open={buyOpen} onOpenChange={setBuyOpen} deal={d} onConfirm={(price) => act("purchase", { pricePaid: price })} />
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} deal={d} activityId={activity.id} onShare={(to, note) => act("share", { shareTo: to, note })} />
+    </Card>
+  )
+}
+
+function BuyDialog({
+  open,
+  onOpenChange,
+  deal,
+  onConfirm,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  deal: Deal
+  onConfirm: (price: number | undefined) => void
+}) {
+  const [price, setPrice] = useState(deal.price != null ? String(deal.price) : "")
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-heading">Mark as purchased 🎉</DialogTitle>
+          <DialogDescription>
+            {deal.title} for {deal.recipient_name}. It moves to the Purchased feed and counts against their budget.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2">
+          <label className="text-sm font-semibold" htmlFor="paid">
+            What did you pay?
+          </label>
+          <Input id="paid" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+        </div>
+        <DialogFooter>
+          <Button
+            onClick={() => {
+              const n = parseFloat(price)
+              onConfirm(Number.isFinite(n) ? n : undefined)
+              onOpenChange(false)
+            }}
+          >
+            <HugeiconsIcon icon={CheckmarkCircle02Icon} data-icon="inline-start" />
+            Purchased
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ShareDialog({
+  open,
+  onOpenChange,
+  deal,
+  activityId,
+  onShare,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  deal: Deal
+  activityId: string
+  onShare: (to: string, note: string) => void
+}) {
+  const { session } = useSleighed()
+  const [to, setTo] = useState("")
+  const [note, setNote] = useState("")
+  const [copied, setCopied] = useState(false)
+  const link = typeof window !== "undefined" ? `${window.location.origin}/?list=${session.listId}#${activityId}` : ""
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="font-heading">Share this gift idea 💌</DialogTitle>
+          <DialogDescription>
+            Send {deal.title} to a family member. It lands in their &quot;Shared with me&quot; feed so they can claim it.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <Input placeholder="Family member's name (e.g. Grandpa)" value={to} onChange={(e) => setTo(e.target.value)} />
+          <Textarea placeholder={`Want to go in on this for ${deal.recipient_name}?`} value={note} onChange={(e) => setNote(e.target.value)} />
+          <div className="flex items-center gap-2 rounded-xl bg-muted p-2 text-xs">
+            <span className="truncate">{link}</span>
+            <Button
+              size="xs"
+              variant="outline"
+              className="ml-auto"
+              onClick={() => {
+                navigator.clipboard.writeText(link).then(() => setCopied(true))
+              }}
+            >
+              {copied ? "Copied!" : "Copy invite link"}
+            </Button>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            disabled={!to.trim()}
+            onClick={() => {
+              onShare(to.trim(), note.trim())
+              onOpenChange(false)
+              setTo("")
+              setNote("")
+            }}
+          >
+            Send to {to.trim() || "…"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

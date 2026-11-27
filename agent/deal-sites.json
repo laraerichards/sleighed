@@ -1,0 +1,107 @@
+[
+  {
+    "name": "Slickdeals",
+    "url": "https://slickdeals.net/",
+    "type": "aggregator",
+    "covers": "Community-voted deals across nearly all US retailers; Frontpage deals, deal alerts, Black Friday ad scans",
+    "why_useful": "Fastest way to see whether a price is a real low: posts list multiple retailers, editors note past Frontpage prices, and comments often cite Keepa lows."
+  },
+  {
+    "name": "DealNews",
+    "url": "https://www.dealnews.com/",
+    "type": "aggregator",
+    "covers": "Editor-curated deals across electronics, home, apparel, toys; Black Friday ad coverage",
+    "why_useful": "Editors say whether a price is a record low and give context, which reduces false 'deal' claims."
+  },
+  {
+    "name": "9to5Toys",
+    "url": "https://9to5toys.com/guides/black-friday-2026/",
+    "type": "aggregator",
+    "covers": "Tech, Apple accessories, Anker, Twelve South, LEGO, tools; live Black Friday 2026 guide",
+    "why_useful": "Strong on gadget and accessory brands (Anker, Twelve South) and often says 'lowest price ever' or 'down from $X regular'."
+  },
+  {
+    "name": "Wirecutter Deals (NYT)",
+    "url": "https://www.nytimes.com/wirecutter/deals/",
+    "type": "aggregator",
+    "covers": "Discounts on Wirecutter-tested picks across home, kitchen, tech, outdoors",
+    "why_useful": "Lists only products Wirecutter already recommends and checks them against price history, so quality and price are both vetted. Some content may be behind the NYT paywall."
+  },
+  {
+    "name": "Brad's Deals",
+    "url": "https://www.bradsdeals.com/",
+    "type": "aggregator",
+    "covers": "Curated deals and coupons, strong on fashion, home and retailer sitewide sales",
+    "why_useful": "Good for apparel and department-store sales (Nordstrom, Target) that tech-focused deal sites miss."
+  },
+  {
+    "name": "Keepa",
+    "url": "https://keepa.com/",
+    "type": "price_history",
+    "covers": "Amazon price history (Amazon vs third-party, Buy Box), price-drop alerts, browser extension",
+    "why_useful": "Best way to verify an Amazon deal: shows 30/90/365-day lows and whether 'list price' is inflated. A 2026 report found about a third of Amazon's featured Black Friday deals were no cheaper than recent Keepa lows."
+  },
+  {
+    "name": "CamelCamelCamel",
+    "url": "https://camelcamelcamel.com/",
+    "type": "price_history",
+    "covers": "Amazon price history charts and email price alerts",
+    "why_useful": "Simple free Amazon price charts and alerts. Use it to confirm a 'verified_history' claim when Keepa isn't available. (Blocks automated fetches; open it in a browser.)"
+  },
+  {
+    "name": "Google Shopping",
+    "url": "https://www.google.com/shopping",
+    "type": "aggregator",
+    "covers": "Cross-retailer price comparison; shows price-history insights ('typical price range') on many products",
+    "why_useful": "Quick check of whether one retailer is undercut by another, and Google's price-insight panel shows if today's price is low, typical or high."
+  },
+  {
+    "name": "RetailMeNot",
+    "url": "https://www.retailmenot.com/",
+    "type": "coupons",
+    "covers": "Coupon codes and cash back for thousands of retailers",
+    "why_useful": "Check before checkout for stackable codes. Only record a code as 'coupon' if it is verified on the retailer page. (Blocks automated fetches; open it in a browser.)"
+  },
+  {
+    "name": "Amazon Black Friday deals",
+    "url": "https://www.amazon.com/blackfriday",
+    "type": "retailer_deals_hub",
+    "covers": "Amazon's Black Friday/Cyber Monday deal hub (2026 event ran from about Nov 19-20 through Cyber Monday per press reports)",
+    "why_useful": "Main source for Amazon deal prices. Always cross-check with Keepa, since many featured 'deals' match recent prices. Amazon also shows its own price-history view on many listings."
+  },
+  {
+    "name": "Target Black Friday",
+    "url": "https://www.target.com/c/black-friday/-/N-5q0f1",
+    "type": "retailer_deals_hub",
+    "covers": "Target Black Friday deals (reported Nov 22-29, 2026), books, toys, home, LEGO sold by Target",
+    "why_useful": "Trustworthy source for LEGO/Pokemon (no counterfeit risk), cheap hardcover books, and local store pickup for last-minute gifts."
+  },
+  {
+    "name": "Walmart Black Friday",
+    "url": "https://www.walmart.com/shop/deals/black-friday",
+    "type": "retailer_deals_hub",
+    "covers": "Walmart Black Friday deals (reported to run through Dec 2, 2026), electronics, toys, home",
+    "why_useful": "Often matches or beats Amazon on toys and electronics. Filter to 'sold and shipped by Walmart' to avoid marketplace sellers."
+  },
+  {
+    "name": "Best Buy Black Friday",
+    "url": "https://www.bestbuy.com/site/misc/black-friday/pcmcat225600050002.c",
+    "type": "retailer_deals_hub",
+    "covers": "Best Buy Black Friday doorbusters (reported Nov 19-Dec 6, 2026), tech, chargers, headphones, appliances",
+    "why_useful": "Price guarantee during the Black Friday window and in-store pickup. Good for verified-new electronics. (Blocks automated fetches; open it in a browser.)"
+  },
+  {
+    "name": "Nordstrom Rack Black Friday",
+    "url": "https://www.nordstromrack.com/shop/deals/black-friday",
+    "type": "retailer_deals_hub",
+    "covers": "Off-price designer apparel, bags, accessories; extra-%-off clearance events",
+    "why_useful": "Best for fashion gifts under $50. Rack 'compare at' prices are reference prices, not proof of savings, so judge by the item."
+  },
+  {
+    "name": "LEGO Black Friday deals",
+    "url": "https://www.lego.com/en-us/black-friday-deals",
+    "type": "retailer_deals_hub",
+    "covers": "Official LEGO.com Black Friday (Nov 27-30, 2026) discounts and gifts-with-purchase; Insiders Weekend Nov 21-22",
+    "why_useful": "Official source for LEGO with no counterfeit risk. Gifts-with-purchase and Insiders points can beat a plain discount; compare against Target/Amazon (sold by Amazon)."
+  }
+]

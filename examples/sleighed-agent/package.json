@@ -1,0 +1,14 @@
+{
+  "name": "sleighed-agent",
+  "private": true,
+  "type": "module",
+  "description": "Run your own Sleighed deal agent on your computer. Your AI keys stay here.",
+  "scripts": {
+    "example": "node server.mjs",
+    "chatgpt": "node chatgpt.mjs",
+    "claude": "node claude.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}
