@@ -23,7 +23,7 @@ export function ModeToggle({ size = "sm" }: { size?: "sm" | "md" }) {
     }
   }
   return (
-    <div role="radiogroup" aria-label="Track by" className="inline-flex rounded-full bg-muted p-0.5">
+    <div role="radiogroup" aria-label="Track by" className="inline-flex shrink-0 rounded-full bg-muted p-0.5">
       {(
         [
           ["budget", "💰 Budget"],
@@ -37,7 +37,7 @@ export function ModeToggle({ size = "sm" }: { size?: "sm" | "md" }) {
           aria-checked={shown === id}
           onClick={() => pick(id)}
           className={cn(
-            "rounded-full font-heading font-semibold transition-all", size === "md" ? "px-4 py-1.5 text-sm" : "px-3 py-0.5 text-xs",
+            "whitespace-nowrap rounded-full font-heading font-semibold transition-all", size === "md" ? "px-4 py-1.5 text-sm" : "px-3 py-0.5 text-xs",
             shown === id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
           )}
         >

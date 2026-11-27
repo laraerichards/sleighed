@@ -192,7 +192,8 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
       <AddGiftDialog open={addGiftOpen} onOpenChange={setAddGiftOpen} defaultPerson={person} />
       {/* Budget strip */}
       <section className="rounded-3xl bg-card p-4 shadow-sm ring-1 ring-border">
-        <div className="mb-3 flex items-start justify-between gap-3">
+        {/* Phones: title + toggle, then the buttons full width. Wider screens: side by side. */}
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="font-heading text-xl font-semibold leading-none">{mode === "count" ? "Gift check" : mode === "both" ? "Budget & gift check" : "Budget check"}</h2>
@@ -207,7 +208,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
                 .join(" · ")}
             </span>
           </div>
-          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
           {!session.readOnly && (
             <Button size="sm" variant="outline" onClick={() => setAddGiftOpen(true)} title="Add a gift you found or already bought">
               ＋ Add a gift
@@ -216,7 +217,7 @@ export function DealFeed({ onAddPeople }: { onAddPeople: () => void }) {
           {(
             <Button
               size="sm"
-              className="shrink-0"
+              className="flex-1 sm:flex-none"
               disabled={!isOwner || !!running}
               onClick={runAgent}
               title={!isOwner ? "Only the list owner can run deal checks" : person === "all" ? "Check deals for everyone" : "Check deals for this person"}
