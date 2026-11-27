@@ -404,7 +404,7 @@ async function publish(
   const newDeals: ActivityResponse[] = [] // sent back to the browser so they show up right away
   for (const found of result.deals) {
     // No working link? Point at a shopping search for it instead of leaving a dead button.
-    const d = isWebLink(found.url) ? found : { ...found, url: giftSearchUrl(found.title) }
+    const d = isWebLink(found.url) ? found : { ...found, url: giftSearchUrl(found.title, { category: found.category, names: [r.name] }) }
     const match = existing.find((a) => (a.custom as unknown as Deal).url === d.url)
     if (match) {
       const prev = match.custom as unknown as Deal

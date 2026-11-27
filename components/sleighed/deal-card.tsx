@@ -40,7 +40,7 @@ export function DealCard({ activity, readOnly = false }: { activity: ActivityRes
   const stores = (d.where_to_buy ?? []).map((w) =>
     isWebLink(w.url)
       ? { ...w, href: w.url.trim(), direct: true }
-      : { ...w, href: giftSearchUrl(`${d.title} ${w.store}`), direct: false }
+      : { ...w, href: giftSearchUrl(d.title, { store: w.store, category: d.category, names: [d.recipient_name] }), direct: false }
   )
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)

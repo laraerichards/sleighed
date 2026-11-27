@@ -233,13 +233,43 @@ export function isWebLink(u: unknown): u is string {
 }
 
 /** A shopping search for a gift, used when the agent found the item but not a working product link. */
-export const giftSearchUrl = (title: string) => `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(title)}`
+const EXPERIENCE = /\b(tickets?|show|concert|class|workshop|tour|experience|voucher|membership|lesson|tasting|dinner)\b/i
+
+/**
+ * Turn an agent's gift title into a short search: drop "Experience gift:"-style labels, notes in
+ * parentheses, "for Larry and Robin" (names never go to Google), and extra options after " or ".
+ */
+export function giftSearchTerms(title: string, opts: { names?: string[] } = {}) {
+  let t = title
+    .replace(/\(([^)]*)\)/g, (_m, inner: string) => (/\d{3,}/.test(inner) ? ` ${inner} ` : " ")) // keep model numbers like (10473)
+    .replace(/^[^:]{0,40}:\s*/, (m) => (m.split(/\s+/).length <= 5 ? "" : m)) // "Experience gift: …"
+    .replace(/\s+for\s+.*$/i, "") // "… for Larry and Robin"
+  t = t.split(/\s+or\s+/i)[0] // "A or B" → "A"
+  for (const n of opts.names ?? []) if (n.trim()) t = t.replace(new RegExp(`\\b${n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}('s)?\\b`, "gi"), " ")
+  return t.replace(/[“”"]/g, "").replace(/\s+/g, " ").trim().split(" ").slice(0, 10).join(" ")
+}
+
+/**
+ * A search for a gift when there's no working product link. Experiences (shows, classes, tickets)
+ * use a regular web search; things use Google Shopping. Optionally limited to one store.
+ */
+export function giftSearchUrl(title: string, opts: { store?: string; category?: string; names?: string[] } = {}) {
+  const terms = giftSearchTerms(title, opts) || title.slice(0, 60)
+  const experience = opts.category === "Experiences" || EXPERIENCE.test(terms)
+  const q = [terms, experience && !/tickets?/i.test(terms) ? "tickets" : "", opts.store ?? ""].filter(Boolean).join(" ")
+  return experience
+    ? `https://www.google.com/search?q=${encodeURIComponent(q)}`
+    : `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`
+}
+
+const isOurSearch = (u: string) => u.startsWith("https://www.google.com/search?")
 
 /** Where "View deal" should go: the product link, or a search for it when there isn't one. */
-export function dealLink(d: { url?: string | null; title: string }) {
-  if (!isWebLink(d.url)) return { href: giftSearchUrl(d.title), direct: false }
-  const href = d.url.trim()
-  return { href, direct: !href.startsWith("https://www.google.com/search?tbm=shop") }
+export function dealLink(d: { url?: string | null; title: string; category?: string; recipient_name?: string }) {
+  // No real link (or an older search link): build a clean search from the title.
+  if (!isWebLink(d.url) || isOurSearch(d.url.trim()))
+    return { href: giftSearchUrl(d.title, { category: d.category, names: d.recipient_name ? [d.recipient_name] : [] }), direct: false }
+  return { href: d.url.trim(), direct: true }
 }
 
 /** Break a long evidence note into short points: by line, or else by sentence. */
