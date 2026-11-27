@@ -84,8 +84,41 @@ export async function requireUser(): Promise<UserRow> {
 
 export const isGuest = (id: string) => id.startsWith("guest-")
 
+/** Only ever sent to the account's own browser (it includes their email). */
 export function publicUser(u: UserRow) {
-  return { id: u.id, username: u.username, avatar: u.avatar, guest: isGuest(u.id) }
+  return { id: u.id, username: u.username, email: u.email ?? null, avatar: u.avatar, guest: isGuest(u.id) }
+}
+
+// ---------- emails (sign-in id; never sent to Stream; no emails are ever sent) ----------
+export function normalizeEmail(raw: unknown): string | null {
+  const e = String(raw ?? "").trim().toLowerCase()
+  if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return null
+  return e
+}
+
+export function displayNameProblem(name: string): string | null {
+  if (name.length < 1 || !/[\p{L}\p{N}]/u.test(name)) return "Add your name, like Jamie or Grandma."
+  if (name.length > 40) return "Keep your name under 40 characters."
+  return null
+}
+
+/** Turn any "invited by email" rows for this address into normal invites the user can accept. */
+export function claimEmailInvites(userId: string, email: string) {
+  const d = db()
+  const rows = d.prepare("SELECT family_id, invited_by, created_at FROM email_invites WHERE email = ?").all(email) as unknown as {
+    family_id: string
+    invited_by: string
+    created_at: number
+  }[]
+  for (const r of rows) {
+    d.prepare("INSERT OR IGNORE INTO member_invites (family_id, user_id, invited_by, created_at) VALUES (?, ?, ?, ?)").run(
+      r.family_id,
+      userId,
+      r.invited_by,
+      r.created_at
+    )
+  }
+  d.prepare("DELETE FROM email_invites WHERE email = ?").run(email)
 }
 
 // ---------- brute-force guard (in-memory, per key) ----------

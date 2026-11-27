@@ -22,7 +22,7 @@ export function ManageFamilyDialog({ open, onOpenChange }: { open: boolean; onOp
           </DialogDescription>
         </DialogHeader>
 
-        {canManage && <AddByUsername />}
+        {canManage && <AddByEmail />}
         {canManage && <InviteSection open={open} />}
 
         <section className="flex flex-col gap-2">
@@ -46,7 +46,7 @@ export function ManageFamilyDialog({ open, onOpenChange }: { open: boolean; onOp
   )
 }
 
-function AddByUsername() {
+function AddByEmail() {
   const { session } = useSleighed()
   const [name, setName] = useState("")
   const [busy, setBusy] = useState(false)
@@ -61,19 +61,24 @@ function AddByUsername() {
         const res = await fetch("/api/families/invites", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ listId: session.listId, username: name }),
+          body: JSON.stringify({ listId: session.listId, email: name }),
         })
         const d = await res.json()
         setBusy(false)
         if (!res.ok) return setMsg({ ok: false, text: d.error ?? "Couldn't invite them" })
-        setMsg({ ok: true, text: `🎉 Invited ${d.invited}! They'll see a "Join" button next time they open Sleighed.` })
+        setMsg({
+          ok: true,
+          text: d.alreadyIn
+            ? `${d.invited} is already in the family.`
+            : `🎉 Invited ${d.invited}! Tell them to sign in at ${window.location.host} with that email. They'll see a "Join" button. (Sleighed doesn't send emails.)`,
+        })
         setName("")
       }}
     >
-      <h3 className="font-heading font-semibold">＋ Add someone by username</h3>
+      <h3 className="font-heading font-semibold">＋ Invite by email</h3>
       <div className="flex gap-2">
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Their Sleighed username, e.g. UncleJoe" aria-label="Username to invite" />
-        <Button type="submit" disabled={busy || name.trim().length < 2}>
+        <Input type="email" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. uncle.joe@gmail.com" aria-label="Email to invite" />
+        <Button type="submit" disabled={busy || !name.includes("@")}>
           {busy ? "Inviting…" : "Invite"}
         </Button>
       </div>
@@ -142,7 +147,7 @@ function MemberRow({
   canRemove,
   onRemoved,
 }: {
-  member: { id: string; name: string; avatar?: string | null }
+  member: { id: string; name: string; avatar?: string | null; email?: string }
   canRemove: boolean
   onRemoved: () => void
 }) {
@@ -183,6 +188,7 @@ function MemberRow({
           {member.name}
           {member.id === session.ownerId && <span className="ml-2 text-xs font-normal text-muted-foreground">👑 owner</span>}
           {isMe && member.id !== session.ownerId && <span className="ml-2 text-xs font-normal text-muted-foreground">you</span>}
+          {member.email && <span className="block text-xs font-normal text-muted-foreground">{member.email}</span>}
         </span>
         {(canRemove || canLeave) && !confirm && (
           <Button size="xs" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10" onClick={() => setConfirm(true)}>

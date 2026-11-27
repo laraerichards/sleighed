@@ -82,6 +82,17 @@ export function db() {
     d.exec("UPDATE users SET username_key = id WHERE username_key IS NULL")
   }
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users(username_key)")
+  // Sign in with email. Emails stay in this database: never sent to Stream, only shown to family owners.
+  if (!cols.some((c) => c.name === "email")) d.exec("ALTER TABLE users ADD COLUMN email TEXT")
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email)")
+  // Invites by email for people who don't have an account yet; claimed when that email signs up.
+  d.exec(`CREATE TABLE IF NOT EXISTS email_invites (
+    family_id  TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+    email      TEXT NOT NULL,
+    invited_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (family_id, email)
+  )`)
   // App admins (set with scripts/make-admin.mjs): families they own run on the app's key, no weekly limit.
   if (!cols.some((c) => c.name === "is_admin")) d.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
   // What the free tier has actually cost this month (from the AI provider's reported usage).
@@ -121,4 +132,6 @@ export interface UserRow {
   pw_hash: string
   avatar: string
   created_at: number
+  email: string | null
+  is_admin?: number
 }

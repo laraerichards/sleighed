@@ -1,11 +1,10 @@
-import { AuthError, handle, isGuest, requireUser } from "@/lib/auth"
+import { AuthError, handle, isGuest, normalizeEmail, rateLimit, requireUser } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { SAMPLE_LIST, assertOwner } from "@/lib/guard"
 import { addMember, familyById, isMember } from "@/lib/membership"
 import { ensureList } from "@/lib/stream-server"
-import { slugify } from "@/lib/types"
 
-// GET — families that have invited me by username (waiting for my yes/no).
+// GET — families that have invited me (waiting for my yes/no).
 export const GET = handle(async () => {
   const me = await requireUser()
   const rows = db()
@@ -18,25 +17,38 @@ export const GET = handle(async () => {
   return Response.json({ invites: rows })
 })
 
-// POST { listId, username } — the owner invites someone who already has an account.
+// POST { listId, email } — the owner invites someone by email. If they already have an account they
+// see the invite next time they open Sleighed; if not, it waits until they sign up with that email.
+// Sleighed never sends email, so the owner tells them to sign up. The reply is the same whether or
+// not the email has an account, so this can't be used to look people up.
 export const POST = handle(async (req: Request) => {
   const me = await requireUser()
-  const { listId = "", username = "" } = (await req.json()) as { listId?: string; username?: string }
+  const { listId = "", email: raw = "" } = (await req.json()) as { listId?: string; email?: string }
   if (listId === SAMPLE_LIST) throw new AuthError(403, "The sample family can't take invites.")
   assertOwner(listId, me.id)
-  const key = slugify(username)
-  const target = db().prepare("SELECT id, username FROM users WHERE username_key = ?").get(key) as
-    | { id: string; username: string }
-    | undefined
-  if (!target || isGuest(target.id)) {
-    throw new AuthError(404, `No one goes by "${username.trim()}" yet. Send them the invite link instead.`)
+  const email = normalizeEmail(raw)
+  if (!email) throw new AuthError(400, "That email doesn't look right.")
+  if (email === me.email) throw new AuthError(400, "That's you!")
+  rateLimit(`invite:${me.id}`, 30, 60 * 60_000)
+  const d = db()
+  const target = d.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: string } | undefined
+  if (target && isMember(listId, target.id)) return Response.json({ invited: email, alreadyIn: true })
+  if (target && !isGuest(target.id)) {
+    d.prepare("INSERT OR REPLACE INTO member_invites (family_id, user_id, invited_by, created_at) VALUES (?, ?, ?, ?)").run(
+      listId,
+      target.id,
+      me.id,
+      Date.now()
+    )
+  } else {
+    d.prepare("INSERT OR REPLACE INTO email_invites (family_id, email, invited_by, created_at) VALUES (?, ?, ?, ?)").run(
+      listId,
+      email,
+      me.id,
+      Date.now()
+    )
   }
-  if (target.id === me.id) throw new AuthError(400, "That's you!")
-  if (isMember(listId, target.id)) throw new AuthError(409, `${target.username} is already in the family.`)
-  db()
-    .prepare("INSERT OR REPLACE INTO member_invites (family_id, user_id, invited_by, created_at) VALUES (?, ?, ?, ?)")
-    .run(listId, target.id, me.id, Date.now())
-  return Response.json({ invited: target.username })
+  return Response.json({ invited: email })
 })
 
 // PATCH { familyId, accept } — say yes (join) or no to an invite.

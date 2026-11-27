@@ -1,6 +1,7 @@
 import "server-only"
 import { randomBytes } from "node:crypto"
 import { StreamClient, type ActivityResponse } from "@stream-io/node-sdk"
+import { isHiddenFrom } from "./people"
 import { normalizeRecipient, type Deal, type Recipient } from "./types"
 import { familyMemberIds } from "./membership"
 
@@ -82,7 +83,7 @@ export async function secretFeeds(listId: string): Promise<SecretFeedInfo[]> {
 /** The secret feeds (and their chat channels) a given user may see. */
 export async function secretAccessFor(listId: string, userId: string) {
   const all = await secretFeeds(listId)
-  const visible = all.filter((s) => !s.hiddenFrom.includes(userId))
+  const visible = all.filter((s) => !isHiddenFrom(s.hiddenFrom, userId))
   return {
     secretFeedIds: visible.map((s) => s.feedId),
     secretChannels: visible.map((s) => ({ id: secretChannelId(s.feedId), recipientId: s.recipientId })),
@@ -103,7 +104,15 @@ export async function ensureList(listId: string, memberId: string) {
   await c.feeds.feed("shared", memberId).getOrCreate({ user_id: memberId, data: { visibility: "private" } })
   if (memberId !== listId) {
     for (const s of await secretFeeds(listId)) {
-      if (s.hiddenFrom.includes(memberId)) continue
+      if (isHiddenFrom(s.hiddenFrom, memberId)) {
+        // Hidden by email before they joined: pin their account id too, so changing their email
+        // later can't un-hide them.
+        if (!s.hiddenFrom.includes(memberId)) {
+          const custom = { recipient_id: s.recipientId, hidden_from: [...s.hiddenFrom, memberId] }
+          await c.feeds.updateFeed({ feed_group_id: "secret", feed_id: s.feedId, custom })
+        }
+        continue
+      }
       await c.feeds.feed("secret", s.feedId).updateFeedMembers({ operation: "upsert", members: [{ user_id: memberId, role: "feed_member" }] })
       await c.chat.channel("messaging", secretChannelId(s.feedId)).update({ add_members: [{ user_id: memberId }] })
     }
@@ -127,7 +136,7 @@ export async function ensureFamilyChannel(listId: string, memberIds: string[]) {
 export async function syncSecretRecipient(listId: string, r: Recipient, recipientName = r.name): Promise<string> {
   const c = stream()
   const hidden = r.hidden_from ?? []
-  const allowed = (await listMembers(listId)).filter((id) => id !== listId && !hidden.includes(id))
+  const allowed = (await listMembers(listId)).filter((id) => id !== listId && !isHiddenFrom(hidden, id))
   const feedId = (await secretFeeds(listId)).find((s) => s.recipientId === r.id)?.feedId ?? newSecretFeedId(listId, r.id)
   const feed = c.feeds.feed("secret", feedId)
   const got = await feed.getOrCreate({
@@ -215,7 +224,7 @@ export const giftChannelId = (activityId: string) => `gift-${activityId.toLowerC
 export async function ensureGiftChannel(listId: string, activity: ActivityResponse, hiddenFrom: string[]) {
   const c = stream()
   const deal = activity.custom as unknown as Deal
-  const allowed = familyMemberIds(listId).filter((id) => !hiddenFrom.includes(id))
+  const allowed = familyMemberIds(listId).filter((id) => !isHiddenFrom(hiddenFrom, id))
   const id = giftChannelId(activity.id)
   const ch = c.chat.channel("messaging", id)
   const state = await ch.getOrCreate({

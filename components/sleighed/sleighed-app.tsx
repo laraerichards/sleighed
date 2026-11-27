@@ -39,6 +39,8 @@ export interface Member {
   id: string
   name: string
   avatar?: string | null
+  /** Only sent to the family owner. */
+  email?: string
 }
 
 interface Ctx {

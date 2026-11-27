@@ -24,7 +24,7 @@ A holiday gift-deal agent with a shared family feed, built on **Stream Feeds** +
 - 💻 **On my computer**: the family runs a ready-made agent (`examples/sleighed-agent/chatgpt.mjs` or `claude.mjs`, downloadable from `/agent-kit/<file>`) with their own key. Their browser relays requests; the server never contacts their machine.
 - 🔌 **Online**: their own agent at a public https address (n8n, Zapier, their server…), HMAC-signed requests, private addresses blocked.
 
-Guide: `/agent-api`. Tune with `SLEIGHED_FREE_PEOPLE_PER_WEEK` / `SLEIGHED_FREE_BUDGET_USD`. Make an admin: `node scripts/make-admin.mjs <username>`.
+Guide: `/agent-api`. Tune with `SLEIGHED_FREE_PEOPLE_PER_WEEK` / `SLEIGHED_FREE_BUDGET_USD`. Make an admin: `node scripts/make-admin.mjs <email>`.
 
 **Grinch Index** — each deal is judged against its *typical* selling price (price-history median), not the retailer's "was" price. `Real deal`, `Fair price`, `Grinch alert` (inflated discount), or `Unverified` (no history found). "Hide Grinch alerts" filters them out.
 
@@ -58,6 +58,6 @@ To seed your own family from files, put `gift-config.json` (same shape as `agent
 `agent/deal-sites.json` lists the deal and price-history sites the agent checks.
 
 ## Notes
-- **Accounts** (username + password, scrypt-hashed) and **families** (unique names, owners, members, invite links) live in `data/sleighed.db` (SQLite, gitignored). Every API route acts as the signed-in user from an httpOnly session cookie; only family owners can edit people, settings, invites or run the agent. The sample family is look-only; "Snoop on a sample family" signs in a throwaway Guest Elf.
+- **Accounts** (email + password, scrypt-hashed, plus the name family members see; emails never go to Stream and are only shown to family owners, and Sleighed never sends email) and **families** (unique names, owners, members, invite links) live in `data/sleighed.db` (SQLite, gitignored). Every API route acts as the signed-in user from an httpOnly session cookie; only family owners can edit people, settings, invites or run the agent. The sample family is look-only; "Snoop on a sample family" signs in a throwaway Guest Elf.
 - Prices marked **Estimated** came from search results, not the live product page. Check before buying.
 - Nothing is ever purchased automatically.

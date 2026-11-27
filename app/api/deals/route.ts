@@ -1,3 +1,4 @@
+import { isHiddenFrom } from "@/lib/people"
 import { NextResponse } from "next/server"
 import { AuthError, currentUser } from "@/lib/auth"
 import { assertCanChange, assertMember } from "@/lib/guard"
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     }
     const secret = secretFeed ? (await secretFeeds(listId)).find((s) => `secret:${s.feedId}` === secretFeed) : undefined
     const hiddenFrom = secret?.hiddenFrom ?? []
-    if (hiddenFrom.includes(userId)) return NextResponse.json({ error: "That deal isn't on this list" }, { status: 404 })
+    if (isHiddenFrom(hiddenFrom, userId)) return NextResponse.json({ error: "That deal isn't on this list" }, { status: 404 })
     const purchaseFeed = secretFeed ?? `purchased:${listId}`
 
     switch (action) {
@@ -102,7 +103,7 @@ export async function POST(req: Request) {
       case "share": {
         if (!b.shareTo) return NextResponse.json({ error: "shareTo required" }, { status: 400 })
         const to = slugify(b.shareTo)
-        if (hiddenFrom.includes(to)) {
+        if (isHiddenFrom(hiddenFrom, to)) {
           return NextResponse.json({ error: `This gift is a secret from ${b.shareTo}, so it can't be shared with them.` }, { status: 403 })
         }
         await c.upsertUsers([{ id: to, name: b.shareTo, role: "user" }])

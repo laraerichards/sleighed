@@ -8,7 +8,7 @@ import { giftTarget, tracksBudget, tracksGifts, type Recipient, type TrackMode }
 import { cn } from "@/lib/utils"
 import { money } from "./brand"
 import { post, useSleighed } from "./sleighed-app"
-import { SecretFrom } from "./wizard"
+import { SecretFrom, useSecretLabel } from "./wizard"
 
 const MODES: { id: TrackMode; title: string; blurb: string; emoji: string }[] = [
   { id: "budget", emoji: "💰", title: "Budget", blurb: "Dollars per person" },
@@ -154,7 +154,7 @@ export function PeoplePage() {
           />
         ))}
         <p className="text-xs text-muted-foreground">
-          🤫 Keep someone&apos;s gifts secret from a family member: pick them by the name they signed in with, or type the name they&apos;ll use.
+          🤫 Keep someone&apos;s gifts secret from a family member: tap their name, or type the email they&apos;ll sign up with if they haven&apos;t joined yet.
         </p>
       </section>
 
@@ -211,6 +211,7 @@ function PersonRow({
   onToggleSecret: () => void
   onEdit: () => void
 }) {
+  const secretLabel = useSecretLabel()
   const v = value ?? { budget: "", gifts: "" }
   return (
     <Card>
@@ -259,7 +260,7 @@ function PersonRow({
               onClick={onToggleSecret}
               title="Keep this person's gifts secret from someone"
             >
-              🤫{hidden.length ? ` ${hidden.join(", ")}` : ""}
+              🤫{hidden.length ? ` ${hidden.map(secretLabel).join(", ")}` : ""}
             </Button>
             <Button size="sm" variant="outline" onClick={onEdit} title="Edit interests, stores and details">
               ✏️ Edit

@@ -29,13 +29,14 @@ export interface Session {
 export interface Account {
   id: string
   username: string
+  email?: string | null
   avatar: string
   guest?: boolean
 }
 
 export type Mode = "signin" | "signup" | "avatar"
 
-/** Sign in or create an account. Accounts are username + password; avatars are picked on sign-up. */
+/** Sign in or create an account. Accounts are email + password, plus the name your family sees. */
 export function AuthScreen({
   onAuthed,
   inviteNote,
@@ -46,6 +47,7 @@ export function AuthScreen({
   startOn?: Mode
 }) {
   const [mode, setMode] = useState<Mode>(startOn)
+  const [email, setEmail] = useState("")
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
@@ -135,20 +137,22 @@ export function AuthScreen({
               className="flex w-full flex-col gap-3"
               onSubmit={(e) => {
                 e.preventDefault()
-                call("/api/auth/login", { username, password })
+                call("/api/auth/login", { email, password })
               }}
             >
-              <Field id="u" label="Username">
-                <Input id="u" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
+              <Field id="u" label="Email">
+                <Input id="u" type="text" inputMode="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
               </Field>
               <Field id="p" label="Password">
                 <Input id="p" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </Field>
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" size="lg" disabled={busy || !username || !password} className="font-heading text-base">
+              <Button type="submit" size="lg" disabled={busy || !email || !password} className="font-heading text-base">
                 {busy ? "Warming up the sleigh…" : "Sign in →"}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">Forgot your password? Ask your list owner to help you make a new account.</p>
+              <p className="text-center text-xs text-muted-foreground">
+                Made your account with a username before? Type it here instead of an email. Forgot your password? Ask your family owner for help.
+              </p>
             </form>
           )}
 
@@ -157,14 +161,18 @@ export function AuthScreen({
               className="flex w-full flex-col gap-3"
               onSubmit={(e) => {
                 e.preventDefault()
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError("That email doesn't look right.")
                 if (password.length < 8) return setError("Password must be at least 8 characters.")
                 if (password !== confirm) return setError("Those passwords don't match.")
                 setError(null)
                 setMode("avatar")
               }}
             >
-              <Field id="nu" label="Pick a username">
-                <Input id="nu" autoComplete="username" placeholder="e.g. Jamie" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
+              <Field id="ne" label="Email">
+                <Input id="ne" type="email" autoComplete="username" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
+              </Field>
+              <Field id="nu" label="Your name">
+                <Input id="nu" autoComplete="nickname" placeholder="e.g. Jamie, Grandma" value={username} onChange={(e) => setUsername(e.target.value)} required />
               </Field>
               <Field id="np" label="Password (8+ characters)">
                 <Input id="np" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -173,11 +181,11 @@ export function AuthScreen({
                 <Input id="nc" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
               </Field>
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" size="lg" disabled={!username.trim() || !password || !confirm} className="font-heading text-base">
+              <Button type="submit" size="lg" disabled={!email.trim() || !username.trim() || !password || !confirm} className="font-heading text-base">
                 Next: pick your avatar →
               </Button>
               <p className="text-center text-xs text-muted-foreground">
-                Your family sees your username in chat and when you claim gifts.
+                Your family sees your name, not your email. We never send you email.
               </p>
             </form>
           )}
@@ -198,7 +206,7 @@ export function AuthScreen({
                   className="flex-1 font-heading text-base"
                   size="lg"
                   disabled={busy}
-                  onClick={() => call("/api/auth/signup", { username, password, avatar })}
+                  onClick={() => call("/api/auth/signup", { email, name: username, password, avatar })}
                 >
                   {busy ? "Wrapping your account…" : "Create my account 🎄"}
                 </Button>

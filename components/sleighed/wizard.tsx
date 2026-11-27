@@ -301,19 +301,34 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/** How a "keep secret from" entry reads: a member's name, an invited email, or an old typed name. */
+export function useSecretLabel() {
+  const { members } = useSleighed()
+  return (id: string) => members.find((m) => m.id === id || (!!m.email && id === `email:${m.email}`))?.name ?? id.replace(/^email:/, "")
+}
+
 /**
- * "Keep secret from": names of family members who must never see this person's gifts
- * (e.g. Husband, for Husband's own gifts). Works before they're invited — it's matched by name.
+ * "Keep secret from": family members who must never see this person's gifts (e.g. Husband, for
+ * Husband's own gifts). Tap a member, or type the email of someone who hasn't joined yet; they're
+ * kept out automatically when they sign up with that email.
  */
 export function SecretFrom({ value, name, onChange }: { value: string[]; name: string; onChange: (v: string[]) => void }) {
   const { members, session } = useSleighed()
+  const label = useSecretLabel()
   const [typed, setTyped] = useState("")
+  const [err, setErr] = useState<string | null>(null)
   const others = members.filter((m) => m.id !== session.ownerId)
-  const add = (n: string) => {
-    const id = slugify(n)
-    if (id && id !== session.ownerId && !value.includes(id)) onChange([...value, id])
+  const add = (raw: string) => {
+    const email = raw.trim().toLowerCase()
+    if (!EMAIL_RE.test(email)) return setErr("Type their email, like uncle.joe@gmail.com. Family members can be tapped above.")
+    const member = others.find((m) => m.email === email)
+    const entry = member?.id ?? `email:${email}`
+    if (!value.includes(entry)) onChange([...value, entry])
+    setErr(null)
+    setTyped("")
   }
-  const label = (id: string) => others.find((m) => m.id === id)?.name ?? id
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-secondary/50 p-3">
       <div className="flex flex-col gap-0.5">
@@ -322,13 +337,14 @@ export function SecretFrom({ value, name, onChange }: { value: string[]; name: s
       </div>
       <div className="flex flex-wrap gap-2">
         {others.map((m) => {
-          const on = value.includes(m.id)
+          const mine = (x: string) => x === m.id || (!!m.email && x === `email:${m.email}`)
+          const on = value.some(mine)
           return (
             <button
               key={m.id}
               type="button"
               aria-pressed={on}
-              onClick={() => onChange(on ? value.filter((x) => x !== m.id) : [...value, m.id])}
+              onClick={() => onChange(on ? value.filter((x) => !mine(x)) : [...value, m.id])}
               className={cn(
                 "rounded-full border-2 px-3 py-1 text-sm font-semibold transition-all",
                 on ? "border-evergreen bg-evergreen text-white" : "border-border bg-background hover:border-evergreen/60"
@@ -340,14 +356,14 @@ export function SecretFrom({ value, name, onChange }: { value: string[]; name: s
           )
         })}
         {value
-          .filter((id) => !others.some((m) => m.id === id))
+          .filter((id) => !others.some((m) => m.id === id || (!!m.email && id === `email:${m.email}`)))
           .map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => onChange(value.filter((x) => x !== id))}
               className="rounded-full border-2 border-evergreen bg-evergreen px-3 py-1 text-sm font-semibold text-white"
-              title="Not invited yet. They'll be kept out when they join."
+              title="Not in the family yet. They'll be kept out when they join with this email."
             >
               🤫 {label(id)} ✕
             </button>
@@ -358,19 +374,29 @@ export function SecretFrom({ value, name, onChange }: { value: string[]; name: s
         onSubmit={(e) => {
           e.preventDefault()
           add(typed)
-          setTyped("")
         }}
       >
-        <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type a name, e.g. Husband" />
+        <Input
+          type="email"
+          value={typed}
+          onChange={(e) => {
+            setTyped(e.target.value)
+            setErr(null)
+          }}
+          placeholder={others.length ? "Not in the family yet? Their email" : "Their email, e.g. husband@gmail.com"}
+          aria-label="Email of someone to keep this secret from"
+        />
         <Button type="submit" variant="outline" disabled={!typed.trim()}>
           Hide
         </Button>
       </form>
+      {err && <p className="text-xs text-destructive">{err}</p>}
     </div>
   )
 }
 
 function PersonHeader({ r }: { r: Recipient }) {
+  const label = useSecretLabel()
   return (
     <div className="flex items-center gap-3">
       <div className="grid size-10 place-items-center rounded-full bg-primary font-heading text-lg text-primary-foreground">{r.name.charAt(0).toUpperCase()}</div>
@@ -379,7 +405,7 @@ function PersonHeader({ r }: { r: Recipient }) {
           {r.name}
           {!!r.hidden_from?.length && (
             <span className="ml-2 rounded-full bg-evergreen px-2 py-0.5 align-middle text-xs font-semibold text-white">
-              🤫 secret from {r.hidden_from.join(", ")}
+              🤫 secret from {r.hidden_from.map(label).join(", ")}
             </span>
           )}
         </div>

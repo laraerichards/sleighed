@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { currentUser } from "@/lib/auth"
+import { currentUser, normalizeEmail } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { isOwner } from "@/lib/membership"
 import { ensureList, listAll, stream, syncSecretRecipient } from "@/lib/stream-server"
@@ -24,16 +24,9 @@ export async function POST(req: Request) {
     const c = stream()
     const existing = await listAll(listId, "recipient")
     for (const raw of recipients) {
-      // "Keep secret from" names → account ids (usernames can change; ids don't). Unknown names
-      // stay as typed, which matches the account id of whoever signs up with that name later.
-      const hidden = Array.from(
-        new Set(
-          (raw.hidden_from ?? [])
-            .map(slugify)
-            .map((k) => (db().prepare("SELECT id FROM users WHERE username_key = ? OR id = ?").get(k, k) as { id: string } | undefined)?.id ?? k)
-            .filter((id) => id && id !== listId && id !== userId)
-        )
-      )
+      // "Keep secret from": family members (account ids) and emails of people who haven't joined.
+      // An email that already belongs to an account becomes that account's id.
+      const hidden = Array.from(new Set((raw.hidden_from ?? []).map(resolveHidden).filter((h): h is string => !!h && h !== listId && h !== userId)))
       const rec: Recipient = { ...normalizeRecipient(raw), id: raw.id || slugify(raw.name), hidden_from: hidden }
       const prev = existing.find((e) => (e.activity.custom as { id?: string })?.id === rec.id)
       const wasSecret = prev?.feed.startsWith("secret:") ?? false
@@ -57,6 +50,21 @@ export async function POST(req: Request) {
     console.error(e)
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })
   }
+}
+
+function resolveHidden(entry: string): string | null {
+  const v = String(entry ?? "").trim()
+  if (!v) return null
+  if (v.startsWith("email:") || v.includes("@")) {
+    const email = normalizeEmail(v.replace(/^email:/, ""))
+    if (!email) return null
+    const row = db().prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: string } | undefined
+    return row?.id ?? `email:${email}`
+  }
+  if (db().prepare("SELECT 1 FROM users WHERE id = ?").get(v)) return v
+  // Older lists hid people by name; keep matching an account by its old username.
+  const k = slugify(v)
+  return (db().prepare("SELECT id FROM users WHERE username_key = ?").get(k) as { id: string } | undefined)?.id ?? k
 }
 
 /** Re-home a person's deals, purchases and checks when they become (or stop being) secret. */

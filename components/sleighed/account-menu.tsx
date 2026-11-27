@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { avatarById } from "@/lib/avatars"
+import { cn } from "@/lib/utils"
 import { ChristmasAvatar } from "./christmas-avatar"
 import { AvatarGrid, type Account } from "./login-screen"
 
@@ -46,6 +47,8 @@ export function AccountMenu({
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [usernameOpen, setUsernameOpen] = useState(false)
+  // Accounts made before email sign-in get asked for an email once per visit.
+  const [emailOpen, setEmailOpen] = useState(!account.guest && !account.email)
 
   useEffect(() => {
     let mounted = true
@@ -75,6 +78,7 @@ export function AccountMenu({
           <DropdownMenuGroup>
             <DropdownMenuLabel>
               Signed in as <b>{account.username}</b>
+              {account.email && <span className="block truncate text-xs font-normal text-muted-foreground">{account.email}</span>}
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           {onManage && (
@@ -102,7 +106,12 @@ export function AccountMenu({
               {avatarById(account.avatar).emoji} Change avatar
             </DropdownMenuItem>
           )}
-          {!account.guest && <DropdownMenuItem onClick={() => setUsernameOpen(true)}>✏️ Change username</DropdownMenuItem>}
+          {!account.guest && <DropdownMenuItem onClick={() => setUsernameOpen(true)}>✏️ Change your name</DropdownMenuItem>}
+          {!account.guest && (
+            <DropdownMenuItem onClick={() => setEmailOpen(true)} className={cn(!account.email && "font-semibold text-primary")}>
+              📧 {account.email ? "Change email" : "Add your email"}
+            </DropdownMenuItem>
+          )}
           {!account.guest && <DropdownMenuItem onClick={() => setPasswordOpen(true)}>🔑 Change password</DropdownMenuItem>}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onSignOut}>{account.guest ? "👋 Leave the sample" : "👋 Sign out"}</DropdownMenuItem>
@@ -112,6 +121,7 @@ export function AccountMenu({
       <AvatarDialog open={avatarOpen} onOpenChange={setAvatarOpen} account={account} onSaved={onAccountChange} />
       <PasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       <UsernameDialog open={usernameOpen} onOpenChange={setUsernameOpen} account={account} onSaved={onAccountChange} />
+      <EmailDialog open={emailOpen} onOpenChange={setEmailOpen} account={account} onSaved={onAccountChange} />
     </>
   )
 }
@@ -257,8 +267,8 @@ function UsernameDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-heading">✏️ Change username</DialogTitle>
-          <DialogDescription>You&apos;ll sign in with the new one. Your family sees it in chats and on gifts you claim.</DialogDescription>
+          <DialogTitle className="font-heading">✏️ Change your name</DialogTitle>
+          <DialogDescription>Your family sees it in chats and on gifts you claim. You still sign in with your email.</DialogDescription>
         </DialogHeader>
         <form
           className="flex flex-col gap-3"
@@ -275,14 +285,81 @@ function UsernameDialog({
           }}
         >
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="un">New username</Label>
+            <Label htmlFor="un">Your name</Label>
             <Input id="un" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-            <p className="text-xs text-muted-foreground">Usernames are one of a kind.</p>
           </div>
           {err && <p className="text-sm text-destructive">{err}</p>}
           <DialogFooter>
-            <Button type="submit" disabled={busy || name.trim().length < 2 || name.trim() === account.username}>
-              {busy ? "Saving…" : "Save username"}
+            <Button type="submit" disabled={busy || !name.trim() || name.trim() === account.username}>
+              {busy ? "Saving…" : "Save name"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Set or change your sign-in email. Never shown to anyone except the owners of families you're in. */
+function EmailDialog({
+  open,
+  onOpenChange,
+  account,
+  onSaved,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  account: Account
+  onSaved: (a: Account) => void
+}) {
+  const [email, setEmail] = useState(account.email ?? "")
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const adding = !account.email
+  useEffect(() => {
+    if (open) {
+      setEmail(account.email ?? "")
+      setErr(null)
+    }
+  }, [open, account.email])
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="font-heading">📧 {adding ? "Add your email" : "Change your email"}</DialogTitle>
+          <DialogDescription>
+            {adding
+              ? "Sleighed now signs in with email. Add yours and use it next time instead of your username. We never send you email."
+              : "You'll sign in with the new email. Only owners of your families can see it."}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            setErr(null)
+            const res = await fetch("/api/auth/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) })
+            const d = await res.json()
+            setBusy(false)
+            if (!res.ok) return setErr(d.error ?? "Couldn't save it")
+            onSaved(d.user)
+            onOpenChange(false)
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="em">Email</Label>
+            <Input id="em" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          </div>
+          {err && <p className="text-sm text-destructive">{err}</p>}
+          <DialogFooter>
+            {adding && (
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Later
+              </Button>
+            )}
+            <Button type="submit" disabled={busy || !email.includes("@") || email.trim().toLowerCase() === account.email}>
+              {busy ? "Saving…" : "Save email"}
             </Button>
           </DialogFooter>
         </form>
